@@ -25,7 +25,8 @@ public class CreatorProfileService {
     }
 
     /**
-     * Creates a new profile or updates the existing profile for the authenticated user.
+     * Creates a new profile or updates the existing profile for the authenticated
+     * user.
      */
     @Transactional
     public UpsertResult upsertProfile(UUID userId, CreatorProfileRequest request) {
@@ -73,11 +74,9 @@ public class CreatorProfileService {
                 profile.getBrandVoice(),
                 profile.getBrandPreferences(),
                 profile.getCreatedAt(),
-                profile.getUpdatedAt()
-        );
+                profile.getUpdatedAt());
     }
 
     public record UpsertResult(boolean created, CreatorProfileResponse profile) {
     }
 }
-

@@ -13,4 +13,3 @@ public interface CreatorProfileRepository extends JpaRepository<CreatorProfile, 
 
     Optional<CreatorProfile> findByUserId(UUID userId);
 }
-

@@ -27,10 +27,7 @@ import java.util.UUID;
  * Persistent creator and brand profile owned by a single authenticated user.
  */
 @Entity
-@Table(
-        name = "creator_profiles",
-        uniqueConstraints = @UniqueConstraint(name = "uk_creator_profiles_user_id", columnNames = "user_id")
-)
+@Table(name = "creator_profiles", uniqueConstraints = @UniqueConstraint(name = "uk_creator_profiles_user_id", columnNames = "user_id"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -56,10 +53,7 @@ public class CreatorProfile {
     private String targetAudience;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(
-            name = "creator_profile_content_pillars",
-            joinColumns = @JoinColumn(name = "profile_id")
-    )
+    @CollectionTable(name = "creator_profile_content_pillars", joinColumns = @JoinColumn(name = "profile_id"))
     @OrderColumn(name = "pillar_order")
     @Column(name = "pillar", nullable = false, length = 100)
     private List<String> contentPillars = new ArrayList<>();
@@ -90,4 +84,3 @@ public class CreatorProfile {
         this.updatedAt = Instant.now();
     }
 }
-

@@ -14,7 +14,8 @@ import java.io.IOException;
 import java.time.Instant;
 
 /**
- * Returns a consistent {@link ApiErrorResponse} with HTTP 401 when bearer authentication fails or is missing.
+ * Returns a consistent {@link ApiErrorResponse} with HTTP 401 when bearer
+ * authentication fails or is missing.
  */
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
@@ -29,18 +30,15 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
     public void commence(
             HttpServletRequest request,
             HttpServletResponse response,
-            AuthenticationException authException
-    ) throws IOException {
+            AuthenticationException authException) throws IOException {
         ApiErrorResponse errorResponse = new ApiErrorResponse(
                 Instant.now(),
                 HttpStatus.UNAUTHORIZED.value(),
                 HttpStatus.UNAUTHORIZED.getReasonPhrase(),
                 "Authentication is required or the token is invalid",
-                request.getRequestURI()
-        );
+                request.getRequestURI());
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         objectMapper.writeValue(response.getOutputStream(), errorResponse);
     }
 }
-

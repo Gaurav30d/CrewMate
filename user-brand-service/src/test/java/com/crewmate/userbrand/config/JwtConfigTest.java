@@ -31,10 +31,8 @@ class JwtConfigTest {
     void jwtSecretKeyAcceptsValidSecret() {
         JwtProperties validProps = new JwtProperties(
                 "12345678901234567890123456789012",
-                "crewmate-auth-service"
-        );
+                "crewmate-auth-service");
 
         assertThat(jwtConfig.jwtSecretKey(validProps).getAlgorithm()).isEqualTo("HmacSHA256");
     }
 }
-

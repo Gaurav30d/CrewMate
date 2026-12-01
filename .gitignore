@@ -36,6 +36,10 @@ build/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+application-local*.properties
+application-secret*.properties
 
 # IntelliJ IDEA
 .idea/
@@ -50,4 +54,5 @@ target/
 # OS files
 .DS_Store
 
-.DS_Store
+frontend/node_modules/
+frontend/dist/

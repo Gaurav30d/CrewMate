@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * REST endpoints for managing the authenticated creator's profile and brand preferences.
+ * REST endpoints for managing the authenticated creator's profile and brand
+ * preferences.
  */
 @RestController
 @RequestMapping("/api/profiles")
@@ -33,8 +34,7 @@ public class CreatorProfileController {
     @PutMapping("/me")
     public ResponseEntity<CreatorProfileResponse> upsertMyProfile(
             @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody CreatorProfileRequest request
-    ) {
+            @Valid @RequestBody CreatorProfileRequest request) {
         UUID userId = extractUserId(jwt);
         CreatorProfileService.UpsertResult result = creatorProfileService.upsertProfile(userId, request);
         HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
@@ -58,4 +58,3 @@ public class CreatorProfileController {
         }
     }
 }
-

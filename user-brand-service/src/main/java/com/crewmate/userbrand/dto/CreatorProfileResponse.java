@@ -18,7 +18,5 @@ public record CreatorProfileResponse(
         String brandVoice,
         String brandPreferences,
         Instant createdAt,
-        Instant updatedAt
-) {
+        Instant updatedAt) {
 }
-
