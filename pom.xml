@@ -17,6 +17,7 @@
     <modules>
         <module>auth-service</module>
         <module>user-brand-service</module>
+        <module>content-service</module>
     </modules>
     <url/>
     <licenses>
