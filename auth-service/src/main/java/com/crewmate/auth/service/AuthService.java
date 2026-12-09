@@ -1,7 +1,9 @@
 package com.crewmate.auth.service;
 
 import com.crewmate.auth.common.exception.DuplicateEmailException;
+import com.crewmate.auth.common.exception.ResourceNotFoundException;
 import com.crewmate.auth.config.JwtProperties;
+import com.crewmate.auth.dto.InternalUserEmailResponse;
 import com.crewmate.auth.dto.LoginRequest;
 import com.crewmate.auth.dto.LoginResponse;
 import com.crewmate.auth.dto.RegisterRequest;
@@ -109,6 +111,16 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new InsufficientAuthenticationException("Authenticated user not found"));
         return new UserResponse(user.getId(), user.getName(), user.getEmail());
+    }
+
+    /**
+     * Looks up a user's email address by ID for trusted internal service-to-service callers.
+     */
+    @Transactional(readOnly = true)
+    public InternalUserEmailResponse getUserEmailById(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return new InternalUserEmailResponse(user.getId(), user.getEmail());
     }
 
     private boolean isEmailUniqueConstraintViolation(DataIntegrityViolationException ex) {

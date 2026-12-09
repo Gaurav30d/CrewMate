@@ -1,9 +1,12 @@
 package com.crewmate.auth.config;
 
 import com.crewmate.auth.security.CustomUserDetailsService;
+import com.crewmate.auth.security.InternalServiceAuthFilter;
 import com.crewmate.auth.security.RestAuthenticationEntryPoint;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -15,11 +18,14 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * Security configuration for stateless JWT bearer-token authentication and password encoding.
+ * Security configuration for stateless JWT bearer-token authentication, internal service endpoints,
+ * and password encoding.
  */
 @Configuration
+@EnableConfigurationProperties(InternalAuthProperties.class)
 public class SecurityConfig {
 
     @Bean
@@ -38,6 +44,29 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Order(1)
+    public SecurityFilterChain internalSecurityFilterChain(
+            HttpSecurity http,
+            InternalAuthProperties internalAuthProperties,
+            RestAuthenticationEntryPoint authenticationEntryPoint
+    ) throws Exception {
+        InternalServiceAuthFilter internalAuthFilter = new InternalServiceAuthFilter(internalAuthProperties);
+        return http
+                .securityMatcher("/api/internal/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .anyRequest().hasRole("INTERNAL_SERVICE")
+                )
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                )
+                .addFilterBefore(internalAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             RestAuthenticationEntryPoint authenticationEntryPoint

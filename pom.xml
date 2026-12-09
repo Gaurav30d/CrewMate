@@ -19,6 +19,7 @@
         <module>user-brand-service</module>
         <module>content-service</module>
         <module>ai-generation-service</module>
+        <module>notification-service</module>
     </modules>
     <url/>
     <licenses>

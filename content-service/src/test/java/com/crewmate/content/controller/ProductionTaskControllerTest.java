@@ -31,6 +31,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.TimeZone;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -372,6 +373,43 @@ class ProductionTaskControllerTest {
         mockMvc.perform(get("/api/tasks/overdue")
                         .header("Authorization", "Bearer " + expiredToken))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void persistsAndReturnsUtcInstantsForOffsetRequestsUnderIstJvmTimezone() throws Exception {
+        TimeZone originalZone = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
+        try {
+            UUID userId = UUID.randomUUID();
+            String token = createToken(userId, "creator@example.com", jwtIssuer, Instant.now().plusSeconds(900), testJwtEncoder);
+
+            // +05:30 timestamps crossing UTC midnight (2026-12-10 01:00 IST == 2026-12-09 19:30 UTC)
+            String payload = """
+                    {
+                      "title": "Timezone Round-Trip Task",
+                      "taskType": "EDIT",
+                      "priority": "MEDIUM",
+                      "dueAt": "2026-12-10T01:00:00+05:30",
+                      "reminderAt": "2026-12-10T00:15:00+05:30"
+                    }
+                    """;
+
+            MvcResult result = mockMvc.perform(post("/api/tasks")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.dueAt").value("2026-12-09T19:30:00Z"))
+                    .andExpect(jsonPath("$.reminderAt").value("2026-12-09T18:45:00Z"))
+                    .andReturn();
+
+            UUID taskId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asString());
+            ProductionTask persisted = productionTaskRepository.findByIdAndUserId(taskId, userId).orElseThrow();
+            assertThat(persisted.getDueAt()).isEqualTo(Instant.parse("2026-12-09T19:30:00Z"));
+            assertThat(persisted.getReminderAt()).isEqualTo(Instant.parse("2026-12-09T18:45:00Z"));
+        } finally {
+            TimeZone.setDefault(originalZone);
+        }
     }
 
     private CalendarEntry saveCalendarEntry(UUID userId, String title) {
