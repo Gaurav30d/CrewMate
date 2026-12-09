@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -124,9 +125,14 @@ public class ProductionTaskService {
         if (request.status() != null) {
             task.setStatus(request.status());
         }
+        Instant previousReminderAt = task.getReminderAt();
         task.setCalendarEntryId(request.calendarEntryId());
         task.setDueAt(request.dueAt());
         task.setReminderAt(request.reminderAt());
+        // Preserve reminderEnqueuedAt when reminderAt is unchanged so non-reminder edits never re-enqueue.
+        if (!Objects.equals(previousReminderAt, request.reminderAt())) {
+            task.setReminderEnqueuedAt(null);
+        }
 
         ProductionTask updated = productionTaskRepository.saveAndFlush(task);
         return toResponse(updated);

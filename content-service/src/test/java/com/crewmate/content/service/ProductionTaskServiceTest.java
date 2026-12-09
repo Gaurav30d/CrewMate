@@ -161,4 +161,53 @@ class ProductionTaskServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Production task not found");
     }
+
+    @Test
+    void updateTaskPreservesReminderEnqueuedAtWhenReminderUnchangedAndResetsWhenChanged() {
+        UUID userId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        Instant initialReminder = Instant.parse("2026-12-10T09:00:00Z");
+        Instant enqueuedAt = Instant.parse("2026-12-10T09:00:05Z");
+
+        ProductionTask existing = new ProductionTask();
+        existing.setId(taskId);
+        existing.setUserId(userId);
+        existing.setTitle("Original Title");
+        existing.setTaskType(TaskType.SCRIPT);
+        existing.setPriority(TaskPriority.MEDIUM);
+        existing.setStatus(TaskStatus.TODO);
+        existing.setReminderAt(initialReminder);
+        existing.setReminderEnqueuedAt(enqueuedAt);
+
+        when(productionTaskRepository.findByIdAndUserId(taskId, userId)).thenReturn(Optional.of(existing));
+        when(productionTaskRepository.saveAndFlush(any(ProductionTask.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductionTaskRequest unchangedReminderEdit = new ProductionTaskRequest(
+                "Updated Title",
+                "Edited notes",
+                TaskType.SCRIPT,
+                TaskPriority.HIGH,
+                TaskStatus.IN_PROGRESS,
+                null,
+                null,
+                initialReminder
+        );
+        productionTaskService.updateTask(userId, taskId, unchangedReminderEdit);
+        assertThat(existing.getReminderEnqueuedAt()).isEqualTo(enqueuedAt);
+
+        Instant newReminder = Instant.parse("2026-12-12T10:00:00Z");
+        ProductionTaskRequest rescheduledReminderEdit = new ProductionTaskRequest(
+                "Updated Title",
+                "Rescheduled",
+                TaskType.SCRIPT,
+                TaskPriority.HIGH,
+                TaskStatus.IN_PROGRESS,
+                null,
+                null,
+                newReminder
+        );
+        productionTaskService.updateTask(userId, taskId, rescheduledReminderEdit);
+        assertThat(existing.getReminderEnqueuedAt()).isNull();
+    }
 }

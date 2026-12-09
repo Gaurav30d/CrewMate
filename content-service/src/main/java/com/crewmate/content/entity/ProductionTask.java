@@ -27,7 +27,8 @@ import java.util.UUID;
         indexes = {
                 @Index(name = "idx_tasks_user_id", columnList = "user_id"),
                 @Index(name = "idx_tasks_user_due_at", columnList = "user_id, due_at"),
-                @Index(name = "idx_tasks_user_status_due_at", columnList = "user_id, status, due_at")
+                @Index(name = "idx_tasks_user_status_due_at", columnList = "user_id, status, due_at"),
+                @Index(name = "idx_tasks_reminder_due", columnList = "status, reminder_at, reminder_enqueued_at")
         }
 )
 @Getter
@@ -68,6 +69,9 @@ public class ProductionTask {
 
     @Column(name = "reminder_at")
     private Instant reminderAt;
+
+    @Column(name = "reminder_enqueued_at")
+    private Instant reminderEnqueuedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
