@@ -19,14 +19,16 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Saved generated content item (hook or script) owned by an authenticated creator.
+ * Saved generated or repurposed content item owned by an authenticated creator.
  */
 @Entity
 @Table(
         name = "content_library_items",
         indexes = {
                 @Index(name = "idx_library_user_id", columnList = "user_id"),
-                @Index(name = "idx_library_user_type", columnList = "user_id, content_type")
+                @Index(name = "idx_library_user_type", columnList = "user_id, content_type"),
+                @Index(name = "idx_library_user_platform", columnList = "user_id, platform"),
+                @Index(name = "idx_library_user_source", columnList = "user_id, source_library_item_id")
         }
 )
 @Getter
@@ -50,6 +52,38 @@ public class ContentLibraryItem {
 
     @Column(nullable = false, length = 10000)
     private String content;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "platform", length = 50, updatable = false)
+    private RepurposedPlatform platform;
+
+    @Column(name = "source_library_item_id", updatable = false)
+    private UUID sourceLibraryItemId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", length = 30, updatable = false)
+    private RepurposedSourceType sourceType;
+
+    @Column(name = "hook", length = 1000)
+    private String hook;
+
+    @Column(name = "sections_json", columnDefinition = "TEXT")
+    private String sectionsJson;
+
+    @Column(name = "body", columnDefinition = "TEXT")
+    private String body;
+
+    @Column(name = "caption", columnDefinition = "TEXT")
+    private String caption;
+
+    @Column(name = "call_to_action", length = 1000)
+    private String callToAction;
+
+    @Column(name = "hashtags_json", columnDefinition = "TEXT")
+    private String hashtagsJson;
+
+    @Column(name = "estimated_duration_seconds")
+    private Integer estimatedDurationSeconds;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

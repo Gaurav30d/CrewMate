@@ -6,6 +6,7 @@ import com.crewmate.content.entity.ContentLibraryItem;
 import com.crewmate.content.entity.ContentType;
 import com.crewmate.content.entity.Idea;
 import com.crewmate.content.entity.IdeaStatus;
+import com.crewmate.content.entity.RepurposedPlatform;
 import com.crewmate.content.repository.CalendarEntryRepository;
 import com.crewmate.content.repository.ContentLibraryRepository;
 import com.crewmate.content.repository.IdeaRepository;
@@ -354,6 +355,53 @@ class CalendarControllerTest {
         mockMvc.perform(get("/api/calendar")
                         .header("Authorization", "Bearer " + expiredToken))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void calendarEntryCanLinkOwnedRepurposedLibraryItemAndBlocksForeignOne() throws Exception {
+        UUID userA = UUID.randomUUID();
+        UUID userB = UUID.randomUUID();
+        String tokenA = createToken(userA, "a@example.com", jwtIssuer, Instant.now().plusSeconds(900), testJwtEncoder);
+        String tokenB = createToken(userB, "b@example.com", jwtIssuer, Instant.now().plusSeconds(900), testJwtEncoder);
+
+        ContentLibraryItem repurposed = new ContentLibraryItem();
+        repurposed.setUserId(userA);
+        repurposed.setTitle("Repurposed LinkedIn Post");
+        repurposed.setContentType(ContentType.REPURPOSED);
+        repurposed.setPlatform(RepurposedPlatform.LINKEDIN_POST);
+        repurposed.setHook("Opening");
+        repurposed.setBody("Body");
+        repurposed.setCallToAction("CTA");
+        repurposed.setHashtagsJson("[]");
+        repurposed.setContent("Opening\n\nBody\n\nCTA");
+        repurposed = contentLibraryRepository.saveAndFlush(repurposed);
+
+        mockMvc.perform(post("/api/calendar")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Publish LinkedIn Post",
+                                  "scheduledAt": "2026-12-15T10:00:00Z",
+                                  "platform": "LinkedIn",
+                                  "libraryItemId": "%s"
+                                }
+                                """.formatted(repurposed.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.libraryItemId").value(repurposed.getId().toString()));
+
+        mockMvc.perform(post("/api/calendar")
+                        .header("Authorization", "Bearer " + tokenB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Hijacked Repurposed Post",
+                                  "scheduledAt": "2026-12-15T10:00:00Z",
+                                  "libraryItemId": "%s"
+                                }
+                                """.formatted(repurposed.getId())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Referenced content item not found"));
     }
 
     private Idea saveIdea(UUID userId, String title) {
