@@ -20,6 +20,7 @@
         <module>content-service</module>
         <module>ai-generation-service</module>
         <module>notification-service</module>
+        <module>social-integration-service</module>
     </modules>
     <url/>
     <licenses>
