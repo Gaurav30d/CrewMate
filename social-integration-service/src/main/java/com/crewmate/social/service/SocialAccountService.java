@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -87,6 +88,8 @@ public class SocialAccountService {
         account.setTokenExpiresAt(tokenResult.expiresAt());
         account.setGrantedScopes(tokenResult.grantedScopes() != null ? tokenResult.grantedScopes() : "");
         account.setStatus(SocialConnectionStatus.ACTIVE);
+        account.setTokenRefreshLockId(null);
+        account.setTokenRefreshStartedAt(null);
 
         SocialAccount saved = socialAccountRepository.saveAndFlush(account);
         log.info(
@@ -179,12 +182,126 @@ public class SocialAccountService {
     }
 
     /**
+     * Attempts to claim a short-lived DB refresh lease for an ACTIVE account.
+     */
+    @Transactional
+    public boolean tryAcquireRefreshLease(
+            UUID userId,
+            UUID accountId,
+            String leaseId,
+            Instant now,
+            Instant staleBefore
+    ) {
+        return socialAccountRepository.acquireRefreshLease(
+                accountId,
+                userId,
+                SocialConnectionStatus.ACTIVE,
+                leaseId,
+                now,
+                staleBefore
+        ) == 1;
+    }
+
+    /**
+     * Atomically saves renewed encrypted credentials only if {@code leaseId} still holds the active lease.
+     */
+    @Transactional
+    public boolean completeRefreshWithLease(
+            UUID userId,
+            UUID accountId,
+            String leaseId,
+            GoogleTokenResult tokenResult,
+            Instant now
+    ) {
+        String encryptedAccessToken = tokenEncryptionService.encrypt(tokenResult.accessToken());
+        String encryptedRefreshToken =
+                tokenResult.refreshToken() != null && !tokenResult.refreshToken().isBlank()
+                        ? tokenEncryptionService.encrypt(tokenResult.refreshToken())
+                        : null;
+        String grantedScopes =
+                tokenResult.grantedScopes() != null && !tokenResult.grantedScopes().isBlank()
+                        ? tokenResult.grantedScopes().trim()
+                        : null;
+
+        int updated = socialAccountRepository.completeRefreshWithLease(
+                accountId,
+                userId,
+                leaseId,
+                encryptedAccessToken,
+                encryptedRefreshToken,
+                tokenResult.expiresAt(),
+                grantedScopes,
+                SocialConnectionStatus.ACTIVE,
+                now
+        );
+        if (updated == 0) {
+            log.warn("Skipped saving refreshed tokens because lease was no longer held accountId={} userId={}",
+                    accountId, userId);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Transitions the account to NEEDS_REAUTH only if {@code leaseId} still holds the active lease.
+     */
+    @Transactional
+    public boolean markNeedsReauthWithLease(UUID userId, UUID accountId, String leaseId, Instant now) {
+        int updated = socialAccountRepository.markNeedsReauthWithLease(
+                accountId,
+                userId,
+                leaseId,
+                SocialConnectionStatus.NEEDS_REAUTH,
+                now
+        );
+        if (updated == 1) {
+            log.warn("Marked social account NEEDS_REAUTH under lease accountId={} userId={}", accountId, userId);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Releases a refresh lease without modifying stored tokens or connection status.
+     */
+    @Transactional
+    public void releaseRefreshLease(UUID userId, UUID accountId, String leaseId, Instant now) {
+        socialAccountRepository.releaseRefreshLease(accountId, userId, leaseId, now);
+    }
+
+    /**
+     * Transitions to NEEDS_REAUTH only if no newer refresh replaced the rejected access token.
+     */
+    @Transactional
+    public boolean markNeedsReauthIfTokenUnchanged(
+            UUID userId,
+            UUID accountId,
+            String expectedEncryptedAccessToken,
+            Instant now
+    ) {
+        int updated = socialAccountRepository.markNeedsReauthIfTokenUnchanged(
+                accountId,
+                userId,
+                expectedEncryptedAccessToken,
+                SocialConnectionStatus.NEEDS_REAUTH,
+                now
+        );
+        if (updated == 1) {
+            log.warn("Marked social account NEEDS_REAUTH accountId={} userId={}", accountId, userId);
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Marks a connected account as {@link SocialConnectionStatus#NEEDS_REAUTH} when authorization fails.
      */
     @Transactional
     public void markNeedsReauth(UUID userId, UUID accountId) {
         SocialAccount account = findOwnedAccount(userId, accountId);
         account.setStatus(SocialConnectionStatus.NEEDS_REAUTH);
+        account.setTokenRefreshLockId(null);
+        account.setTokenRefreshStartedAt(null);
         socialAccountRepository.saveAndFlush(account);
         log.warn("Marked social account NEEDS_REAUTH accountId={} userId={}", accountId, userId);
     }

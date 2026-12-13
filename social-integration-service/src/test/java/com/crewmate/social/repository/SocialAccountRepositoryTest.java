@@ -12,9 +12,16 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -126,6 +133,114 @@ class SocialAccountRepositoryTest {
         long deletedByOwner = socialAccountRepository.deleteByIdAndUserId(userAAccount.getId(), userA);
         assertThat(deletedByOwner).isEqualTo(1);
         assertThat(socialAccountRepository.findByIdAndUserId(userAAccount.getId(), userA)).isEmpty();
+    }
+
+    @Test
+    void concurrentRefreshLeaseAllowsSingleWinnerReclaimsStaleLeaseAndBlocksStaleOverwrite() throws Exception {
+        UUID userId = UUID.randomUUID();
+        SocialAccount saved = socialAccountRepository.saveAndFlush(
+                buildYouTubeAccount(userId, "UC_LEASE", "Lease Channel", "ya29.old", "1//refresh-v1")
+        );
+
+        Instant now = Instant.now();
+        Instant staleBefore = now.minus(Duration.ofSeconds(30));
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Callable<Integer> claim = () -> {
+                ready.countDown();
+                assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
+                return socialAccountRepository.acquireRefreshLease(
+                        saved.getId(),
+                        userId,
+                        SocialConnectionStatus.ACTIVE,
+                        UUID.randomUUID().toString(),
+                        now,
+                        staleBefore
+                );
+            };
+            Future<Integer> f1 = pool.submit(claim);
+            Future<Integer> f2 = pool.submit(claim);
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            assertThat(List.of(f1.get(5, TimeUnit.SECONDS), f2.get(5, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(1, 0);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        SocialAccount leased = socialAccountRepository.findById(saved.getId()).orElseThrow();
+        String firstLeaseId = leased.getTokenRefreshLockId();
+        assertThat(firstLeaseId).isNotNull();
+
+        // Simulate crash -> 45s later a new instance can steal the expired lease
+        Instant later = now.plus(Duration.ofSeconds(45));
+        String secondLeaseId = "recovered-lease";
+        int stolen = socialAccountRepository.acquireRefreshLease(
+                saved.getId(),
+                userId,
+                SocialConnectionStatus.ACTIVE,
+                secondLeaseId,
+                later,
+                later.minus(Duration.ofSeconds(30))
+        );
+        assertThat(stolen).isEqualTo(1);
+
+        // Second lease commits rotated tokens cleanly
+        String winnerEncryptedAccess = tokenEncryptionService.encrypt("ya29.winner-access");
+        String winnerEncryptedRefresh = tokenEncryptionService.encrypt("1//winner-refresh");
+        int completed = socialAccountRepository.completeRefreshWithLease(
+                saved.getId(),
+                userId,
+                secondLeaseId,
+                winnerEncryptedAccess,
+                winnerEncryptedRefresh,
+                later.plusSeconds(3600),
+                null,
+                SocialConnectionStatus.ACTIVE,
+                later
+        );
+        assertThat(completed).isEqualTo(1);
+
+        // Stale first lease cannot overwrite winner tokens or mark NEEDS_REAUTH
+        int staleOverwrite = socialAccountRepository.completeRefreshWithLease(
+                saved.getId(),
+                userId,
+                firstLeaseId,
+                tokenEncryptionService.encrypt("ya29.stale-access"),
+                tokenEncryptionService.encrypt("1//stale-refresh"),
+                later.plusSeconds(3600),
+                null,
+                SocialConnectionStatus.ACTIVE,
+                later
+        );
+        int staleRevoke = socialAccountRepository.markNeedsReauthWithLease(
+                saved.getId(),
+                userId,
+                firstLeaseId,
+                SocialConnectionStatus.NEEDS_REAUTH,
+                later
+        );
+        int wrongTokenRevoke = socialAccountRepository.markNeedsReauthIfTokenUnchanged(
+                saved.getId(),
+                userId,
+                tokenEncryptionService.encrypt("ya29.old"),
+                SocialConnectionStatus.NEEDS_REAUTH,
+                later
+        );
+
+        assertThat(staleOverwrite).isZero();
+        assertThat(staleRevoke).isZero();
+        assertThat(wrongTokenRevoke).isZero();
+
+        SocialAccount verified = socialAccountRepository.findById(saved.getId()).orElseThrow();
+        assertThat(verified.getStatus()).isEqualTo(SocialConnectionStatus.ACTIVE);
+        assertThat(verified.getTokenRefreshLockId()).isNull();
+        assertThat(tokenEncryptionService.decrypt(verified.getEncryptedAccessToken())).isEqualTo("ya29.winner-access");
+        assertThat(tokenEncryptionService.decrypt(verified.getEncryptedRefreshToken())).isEqualTo("1//winner-refresh");
     }
 
     private SocialAccount buildYouTubeAccount(

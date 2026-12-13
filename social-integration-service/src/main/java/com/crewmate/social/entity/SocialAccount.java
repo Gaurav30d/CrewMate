@@ -80,6 +80,12 @@ public class SocialAccount {
     @Column(name = "status", nullable = false, length = 32)
     private SocialConnectionStatus status = SocialConnectionStatus.ACTIVE;
 
+    @Column(name = "token_refresh_lock_id", length = 64)
+    private String tokenRefreshLockId;
+
+    @Column(name = "token_refresh_started_at")
+    private Instant tokenRefreshStartedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
