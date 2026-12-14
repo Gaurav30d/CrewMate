@@ -385,6 +385,146 @@ class YouTubeAnalyticsControllerTest {
         assertThat(logs.getOut() + logs.getErr()).doesNotContain(rawAccess, rawRefresh);
     }
 
+    @Test
+    void returnsVideoAnalyticsDetailAndEnforcesOwnershipDatesAndScopes(CapturedOutput logs) throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID stranger = UUID.randomUUID();
+        String rawAccess = "ya29.video-detail-secret";
+        String rawRefresh = "1//video-detail-refresh";
+        SocialAccount account = saveAccount(
+                owner, "UC_GAURAV", "Just Being Gaurav", rawAccess, rawRefresh,
+                Instant.now().plusSeconds(1800), SocialConnectionStatus.ACTIVE, YouTubeOAuthService.YOUTUBE_SCOPES
+        );
+
+        // Unauthenticated -> 401
+        mockMvc.perform(get("/api/integrations/accounts/" + account.getId() + "/analytics/videos/vid_detail_1"))
+                .andExpect(status().isUnauthorized());
+
+        // Foreign account / nonexistent account -> 404
+        mockMvc.perform(get("/api/integrations/accounts/" + account.getId() + "/analytics/videos/vid_detail_1")
+                        .header("Authorization", "Bearer " + createToken(stranger)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/integrations/accounts/" + UUID.randomUUID() + "/analytics/videos/vid_detail_1")
+                        .header("Authorization", "Bearer " + createToken(owner)))
+                .andExpect(status().isNotFound());
+
+        // Invalid date formats, reversed dates, > 365 inclusive days, invalid videoId -> 400
+        mockMvc.perform(get("/api/integrations/accounts/" + account.getId() + "/analytics/videos/vid_detail_1")
+                        .queryParam("startDate", "bad-date")
+                        .header("Authorization", "Bearer " + createToken(owner)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/integrations/accounts/" + account.getId() + "/analytics/videos/vid_detail_1")
+                        .queryParam("startDate", "2026-12-10")
+                        .queryParam("endDate", "2026-12-01")
+                        .header("Authorization", "Bearer " + createToken(owner)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/integrations/accounts/" + account.getId() + "/analytics/videos/vid_detail_1")
+                        .queryParam("startDate", "2025-12-01")
+                        .queryParam("endDate", "2026-12-01")
+                        .header("Authorization", "Bearer " + createToken(owner)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/integrations/accounts/" + account.getId() + "/analytics/videos/vid1,vid2")
+                        .header("Authorization", "Bearer " + createToken(owner)))
+                .andExpect(status().isBadRequest());
+
+        // Missing scope -> 403
+        SocialAccount missingDataScope = saveAccount(
+                owner, "UC_ANALYTICS_ONLY", "Analytics Only", rawAccess, rawRefresh,
+                Instant.now().plusSeconds(1800), SocialConnectionStatus.ACTIVE,
+                "https://www.googleapis.com/auth/yt-analytics.readonly"
+        );
+        mockMvc.perform(get("/api/integrations/accounts/" + missingDataScope.getId() + "/analytics/videos/vid_detail_1")
+                        .header("Authorization", "Bearer " + createToken(owner)))
+                .andExpect(status().isForbidden());
+
+        // Foreign channel video -> 404
+        when(youTubeVideoClient.fetchVideosMetadata(rawAccess, List.of("vid_foreign")))
+                .thenReturn(List.of(new VideoMetadata(
+                        "vid_foreign", "UC_ANOTHER_CREATOR", "Other Video", "", null, null, 60L, "public"
+                )));
+        mockMvc.perform(get("/api/integrations/accounts/" + account.getId() + "/analytics/videos/vid_foreign")
+                        .header("Authorization", "Bearer " + createToken(owner)))
+                .andExpect(status().isNotFound());
+
+        // Valid owned video detail response
+        LocalDate start = LocalDate.of(2026, 12, 1);
+        LocalDate end = LocalDate.of(2026, 12, 10);
+        when(youTubeVideoClient.fetchVideosMetadata(rawAccess, List.of("vid_detail_1")))
+                .thenReturn(List.of(new VideoMetadata(
+                        "vid_detail_1",
+                        "UC_GAURAV",
+                        "Deep Dive Short",
+                        "Detailed description",
+                        Instant.parse("2026-11-30T18:00:00Z"),
+                        "https://img/vid_detail_1.jpg",
+                        75L,
+                        "public"
+                )));
+
+        AnalyticsRow aggregateRow = AnalyticsRow.of(
+                Map.of(
+                        "views", 0, "estimatedMinutesWatched", 1, "averageViewDuration", 2,
+                        "likes", 3, "comments", 4, "shares", 5, "subscribersGained", 6, "subscribersLost", 7
+                ),
+                List.of(3200, 4100, 58.6, 210, 18, 9, 34, 2)
+        );
+        AnalyticsRow day1 = AnalyticsRow.of(
+                Map.of(
+                        "day", 0, "views", 1, "estimatedMinutesWatched", 2, "averageViewDuration", 3,
+                        "likes", 4, "comments", 5, "shares", 6, "subscribersGained", 7, "subscribersLost", 8
+                ),
+                List.of("2026-12-01", 1200, 1500, 55, 80, 7, 3, 14, 1)
+        );
+        AnalyticsRow day2 = AnalyticsRow.of(
+                Map.of(
+                        "day", 0, "views", 1, "estimatedMinutesWatched", 2, "averageViewDuration", 3,
+                        "likes", 4, "comments", 5, "shares", 6, "subscribersGained", 7, "subscribersLost", 8
+                ),
+                List.of("2026-12-02", 2000, 2600, 62, 130, 11, 6, 20, -1)
+        );
+
+        when(youTubeAnalyticsClient.queryReport(
+                rawAccess, "UC_GAURAV", start, end,
+                YouTubeAnalyticsService.CHANNEL_METRICS, null, null, "video==vid_detail_1", null
+        )).thenReturn(new AnalyticsReportTable(List.of(aggregateRow)));
+        when(youTubeAnalyticsClient.queryReport(
+                rawAccess, "UC_GAURAV", start, end,
+                YouTubeAnalyticsService.CHANNEL_METRICS, "day", "day", "video==vid_detail_1", null
+        )).thenReturn(new AnalyticsReportTable(List.of(day2, day1)));
+
+        MvcResult result = mockMvc.perform(get("/api/integrations/accounts/" + account.getId() + "/analytics/videos/vid_detail_1")
+                        .queryParam("startDate", "2026-12-01")
+                        .queryParam("endDate", "2026-12-10")
+                        .header("Authorization", "Bearer " + createToken(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountId").value(account.getId().toString()))
+                .andExpect(jsonPath("$.channelId").value("UC_GAURAV"))
+                .andExpect(jsonPath("$.channelName").value("Just Being Gaurav"))
+                .andExpect(jsonPath("$.startDate").value("2026-12-01"))
+                .andExpect(jsonPath("$.endDate").value("2026-12-10"))
+                .andExpect(jsonPath("$.video.videoId").value("vid_detail_1"))
+                .andExpect(jsonPath("$.video.title").value("Deep Dive Short"))
+                .andExpect(jsonPath("$.video.durationSeconds").value(75))
+                .andExpect(jsonPath("$.summary.views").value(3200))
+                .andExpect(jsonPath("$.summary.averageViewDurationSeconds").value(59))
+                .andExpect(jsonPath("$.dailyMetrics.length()").value(2))
+                .andExpect(jsonPath("$.dailyMetrics[0].date").value("2026-12-01"))
+                .andExpect(jsonPath("$.dailyMetrics[1].date").value("2026-12-02"))
+                .andExpect(jsonPath("$.dailyMetrics[1].subscribersLost").value(-1))
+                .andExpect(jsonPath("$.userId").doesNotExist())
+                .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContain(
+                rawAccess,
+                rawRefresh,
+                account.getEncryptedAccessToken(),
+                account.getEncryptedRefreshToken(),
+                owner.toString()
+        );
+        assertThat(logs.getOut() + logs.getErr()).doesNotContain(rawAccess, rawRefresh);
+    }
+
     private SocialAccount saveAccount(
             UUID userId,
             String externalId,

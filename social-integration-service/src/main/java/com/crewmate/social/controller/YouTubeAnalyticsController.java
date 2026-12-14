@@ -1,6 +1,7 @@
 package com.crewmate.social.controller;
 
 import com.crewmate.social.dto.ChannelAnalyticsResponse;
+import com.crewmate.social.dto.VideoAnalyticsDetailResponse;
 import com.crewmate.social.dto.VideoAnalyticsPageResponse;
 import com.crewmate.social.security.JwtSubjectExtractor;
 import com.crewmate.social.service.YouTubeAnalyticsService;
@@ -66,6 +67,24 @@ public class YouTubeAnalyticsController {
         return ResponseEntity.ok(
                 youTubeVideoAnalyticsService.listVideoAnalytics(
                         userId, accountId, startDate, endDate, pageToken, size
+                )
+        );
+    }
+
+    @GetMapping("/videos/{videoId}")
+    public ResponseEntity<VideoAnalyticsDetailResponse> getVideoAnalyticsDetail(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID accountId,
+            @PathVariable String videoId,
+            @RequestParam(name = "startDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "endDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        UUID userId = JwtSubjectExtractor.extractUserId(jwt);
+        return ResponseEntity.ok(
+                youTubeVideoAnalyticsService.getVideoAnalyticsDetail(
+                        userId, accountId, videoId, startDate, endDate
                 )
         );
     }

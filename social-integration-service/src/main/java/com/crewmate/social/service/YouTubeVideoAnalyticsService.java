@@ -1,9 +1,13 @@
 package com.crewmate.social.service;
 
+import com.crewmate.social.dto.DailyMetricPoint;
+import com.crewmate.social.dto.VideoAnalyticsDetailResponse;
 import com.crewmate.social.dto.VideoAnalyticsItem;
 import com.crewmate.social.dto.VideoAnalyticsMetrics;
 import com.crewmate.social.dto.VideoAnalyticsPageResponse;
+import com.crewmate.social.dto.VideoMetadataResponse;
 import com.crewmate.social.entity.SocialAccount;
+import com.crewmate.social.exception.ResourceNotFoundException;
 import com.crewmate.social.service.YouTubeAnalyticsClient.AnalyticsReportTable;
 import com.crewmate.social.service.YouTubeAnalyticsClient.AnalyticsRow;
 import com.crewmate.social.service.YouTubeVideoClient.PlaylistVideoPage;
@@ -135,6 +139,113 @@ public class YouTubeVideoAnalyticsService {
         );
     }
 
+    /**
+     * Retrieves detailed aggregate and daily analytics for a single video owned by the connected
+     * YouTube channel over the resolved Pacific Time reporting window.
+     */
+    public VideoAnalyticsDetailResponse getVideoAnalyticsDetail(
+            UUID userId,
+            UUID accountId,
+            String videoId,
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
+        String validatedVideoId = YouTubeAnalyticsValidationSupport.validateVideoId(videoId);
+        YouTubeAnalyticsValidationSupport.ResolvedDateRange dateRange =
+                YouTubeAnalyticsValidationSupport.resolveAndValidateDateRange(clock, startDate, endDate);
+
+        SocialAccount account = socialAccountService.getOwnedAccount(userId, accountId);
+        YouTubeAnalyticsValidationSupport.validateActiveYouTubeAccount(
+                socialAccountService,
+                account,
+                REQUIRED_SCOPES
+        );
+
+        String channelId = account.getExternalAccountId();
+        VideoDetailBundle bundle = tokenResolver.executeWithValidAccessToken(account, accessToken -> {
+            List<VideoMetadata> metadataList = videoClient.fetchVideosMetadata(
+                    accessToken,
+                    List.of(validatedVideoId)
+            );
+            VideoMetadata ownedVideo = metadataList.stream()
+                    .filter(item -> item != null && validatedVideoId.equals(item.videoId()))
+                    .findFirst()
+                    .orElseThrow(() -> new ResourceNotFoundException("YouTube video not found"));
+
+            if (ownedVideo.channelId() == null || !channelId.equals(ownedVideo.channelId())) {
+                throw new ResourceNotFoundException("YouTube video not found");
+            }
+
+            String videoFilter = "video==" + validatedVideoId;
+            AnalyticsReportTable aggregateReport = analyticsClient.queryReport(
+                    accessToken,
+                    channelId,
+                    dateRange.startDate(),
+                    dateRange.endDate(),
+                    VIDEO_METRICS,
+                    null,
+                    null,
+                    videoFilter,
+                    null
+            );
+            AnalyticsReportTable dailyReport = analyticsClient.queryReport(
+                    accessToken,
+                    channelId,
+                    dateRange.startDate(),
+                    dateRange.endDate(),
+                    VIDEO_METRICS,
+                    "day",
+                    "day",
+                    videoFilter,
+                    null
+            );
+
+            return new VideoDetailBundle(ownedVideo, aggregateReport, dailyReport);
+        });
+
+        VideoMetadataResponse videoMetadata = toVideoMetadataResponse(bundle.video());
+        VideoAnalyticsMetrics summary = mapSummary(bundle.aggregate());
+        List<DailyMetricPoint> dailyMetrics = YouTubeAnalyticsValidationSupport.mapDailyMetrics(bundle.daily());
+
+        log.info(
+                "Retrieved YouTube video analytics detail accountId={} userId={} daysCount={}",
+                accountId,
+                userId,
+                dailyMetrics.size()
+        );
+
+        return new VideoAnalyticsDetailResponse(
+                account.getId(),
+                channelId,
+                account.getExternalAccountName(),
+                dateRange.startDate(),
+                dateRange.endDate(),
+                videoMetadata,
+                summary,
+                dailyMetrics
+        );
+    }
+
+    private VideoMetadataResponse toVideoMetadataResponse(VideoMetadata metadata) {
+        return new VideoMetadataResponse(
+                metadata.videoId(),
+                metadata.title(),
+                metadata.description(),
+                metadata.thumbnailUrl(),
+                metadata.publishedAt(),
+                metadata.durationSeconds(),
+                metadata.privacyStatus()
+        );
+    }
+
+    private VideoAnalyticsMetrics mapSummary(AnalyticsReportTable aggregateReport) {
+        if (aggregateReport == null || aggregateReport.isEmpty()) {
+            return VideoAnalyticsMetrics.empty();
+        }
+        AnalyticsRow row = aggregateReport.rows().get(0);
+        return mapVideoMetrics(row);
+    }
+
     private List<VideoAnalyticsItem> assembleOrderedItems(VideoAnalyticsBundle bundle) {
         List<String> orderedVideoIds = bundle.playlistPage().videoIds();
         if (orderedVideoIds.isEmpty()) {
@@ -212,6 +323,13 @@ public class YouTubeVideoAnalyticsService {
             PlaylistVideoPage playlistPage,
             List<VideoMetadata> metadataList,
             AnalyticsReportTable analyticsTable
+    ) {
+    }
+
+    private record VideoDetailBundle(
+            VideoMetadata video,
+            AnalyticsReportTable aggregate,
+            AnalyticsReportTable daily
     ) {
     }
 }

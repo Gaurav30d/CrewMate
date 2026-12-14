@@ -1,10 +1,12 @@
 package com.crewmate.social.service;
 
+import com.crewmate.social.dto.DailyMetricPoint;
 import com.crewmate.social.entity.SocialAccount;
 import com.crewmate.social.entity.SocialConnectionStatus;
 import com.crewmate.social.entity.SocialPlatform;
 import com.crewmate.social.exception.GoogleAuthorizationRevokedException;
 import com.crewmate.social.exception.SocialIntegrationException;
+import com.crewmate.social.service.YouTubeAnalyticsClient.AnalyticsReportTable;
 import org.springframework.http.HttpStatus;
 
 import java.time.Clock;
@@ -12,8 +14,11 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -35,6 +40,7 @@ final class YouTubeAnalyticsValidationSupport {
     static final int DEFAULT_VIDEO_PAGE_SIZE = 10;
     static final int MIN_VIDEO_PAGE_SIZE = 1;
     static final int MAX_VIDEO_PAGE_SIZE = 10;
+    private static final Pattern VIDEO_ID_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
 
     private YouTubeAnalyticsValidationSupport() {
     }
@@ -149,6 +155,45 @@ final class YouTubeAnalyticsValidationSupport {
         return Arrays.stream(grantedScopes.trim().split("\\s+"))
                 .filter(scope -> !scope.isBlank())
                 .collect(Collectors.toSet());
+    }
+
+    /**
+     * Validates a YouTube video identifier before constructing upstream queries or filters.
+     */
+    static String validateVideoId(String videoId) {
+        if (videoId == null || videoId.isBlank()) {
+            throw new IllegalArgumentException("videoId must not be blank");
+        }
+        String trimmed = videoId.trim();
+        if (!VIDEO_ID_PATTERN.matcher(trimmed).matches()) {
+            throw new IllegalArgumentException("Invalid YouTube video ID format");
+        }
+        return trimmed;
+    }
+
+    /**
+     * Maps YouTube Analytics {@code dimensions=day} rows into chronologically sorted {@link DailyMetricPoint}s
+     * without fabricating missing dates or clamping negative values.
+     */
+    static List<DailyMetricPoint> mapDailyMetrics(AnalyticsReportTable dailyReport) {
+        if (dailyReport == null || dailyReport.isEmpty()) {
+            return List.of();
+        }
+        return dailyReport.rows().stream()
+                .filter(Objects::nonNull)
+                .map(row -> new DailyMetricPoint(
+                        row.getLocalDate("day"),
+                        row.getLong("views"),
+                        row.getLong("estimatedMinutesWatched"),
+                        row.getRoundedSeconds("averageViewDuration"),
+                        row.getLong("likes"),
+                        row.getLong("comments"),
+                        row.getLong("shares"),
+                        row.getLong("subscribersGained"),
+                        row.getLong("subscribersLost")
+                ))
+                .sorted(Comparator.comparing(DailyMetricPoint::date))
+                .toList();
     }
 
     record ResolvedDateRange(LocalDate startDate, LocalDate endDate) {

@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -117,7 +116,7 @@ public class YouTubeAnalyticsService {
         });
 
         ChannelAnalyticsSummary summary = mapSummary(reports.aggregate());
-        List<DailyMetricPoint> dailyMetrics = mapDailyMetrics(reports.daily());
+        List<DailyMetricPoint> dailyMetrics = YouTubeAnalyticsValidationSupport.mapDailyMetrics(reports.daily());
 
         log.info(
                 "Retrieved YouTube channel analytics accountId={} userId={} daysCount={}",
@@ -152,26 +151,6 @@ public class YouTubeAnalyticsService {
                 row.getLong("subscribersGained"),
                 row.getLong("subscribersLost")
         );
-    }
-
-    private List<DailyMetricPoint> mapDailyMetrics(AnalyticsReportTable dailyReport) {
-        if (dailyReport == null || dailyReport.isEmpty()) {
-            return List.of();
-        }
-        return dailyReport.rows().stream()
-                .map(row -> new DailyMetricPoint(
-                        row.getLocalDate("day"),
-                        row.getLong("views"),
-                        row.getLong("estimatedMinutesWatched"),
-                        row.getRoundedSeconds("averageViewDuration"),
-                        row.getLong("likes"),
-                        row.getLong("comments"),
-                        row.getLong("shares"),
-                        row.getLong("subscribersGained"),
-                        row.getLong("subscribersLost")
-                ))
-                .sorted(Comparator.comparing(DailyMetricPoint::date))
-                .toList();
     }
 
     private record ChannelReports(
