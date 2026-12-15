@@ -62,6 +62,14 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(InvalidAnalyticsRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidAnalyticsRequest(
+            InvalidAnalyticsRequestException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleResourceNotFound(
             ResourceNotFoundException ex,
@@ -75,7 +83,7 @@ public class GlobalExceptionHandler {
             AiGenerationException ex,
             HttpServletRequest request
     ) {
-        return buildResponse(HttpStatus.BAD_GATEWAY, ex.getMessage(), request);
+        return buildResponse(ex.getStatus(), ex.getMessage(), request);
     }
 
     @ExceptionHandler(Exception.class)
