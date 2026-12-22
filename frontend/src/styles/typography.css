@@ -1,0 +1,16 @@
+@import '@fontsource-variable/space-grotesk/wght.css';
+@import '@fontsource-variable/dm-sans/wght.css';
+@import '@fontsource/gochi-hand/latin-400.css';
+
+@layer base {
+  body {
+    font-family: var(--font-body);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+}

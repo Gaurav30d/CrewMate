@@ -9,7 +9,7 @@ The goal is to build a reliable, user-friendly product that helps creators plan,
 
 ## Current Development Focus
 - Focus on backend development first.
-- The frontend is located in the `frontend/` directory and will be developed separately.
+- The frontend is located in the `frontend/` directory. See `frontend/README.md` for its structure and conventions.
 - Implement backend features incrementally and verify each feature before moving forward.
 - Do not generate the entire application at once.
 

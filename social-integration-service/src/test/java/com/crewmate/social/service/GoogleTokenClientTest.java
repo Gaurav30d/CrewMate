@@ -203,4 +203,28 @@ class GoogleTokenClientTest {
                         .isEqualTo(HttpStatus.BAD_GATEWAY));
         mockServer.verify();
     }
+
+    @Test
+    void returnsServiceUnavailableWithoutCallingGoogleWhenOAuthCredentialsAreMissing() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer unconfiguredServer = MockRestServiceServer.bindTo(builder).build();
+        GoogleTokenClient unconfiguredClient = new GoogleTokenClient(
+                builder,
+                new GoogleOAuthProperties("", "", ""),
+                new GoogleApiProperties("https://oauth2.googleapis.com/token", "https://www.googleapis.com", 1000, 1000),
+                Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
+        );
+
+        assertThatThrownBy(() -> unconfiguredClient.exchangeAuthorizationCode("auth-code", "verifier"))
+                .isInstanceOf(SocialIntegrationException.class)
+                .satisfies(ex -> assertThat(((SocialIntegrationException) ex).getStatus())
+                        .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThatThrownBy(() -> unconfiguredClient.refreshAccessToken("1//stored-refresh"))
+                .isInstanceOf(SocialIntegrationException.class)
+                .satisfies(ex -> assertThat(((SocialIntegrationException) ex).getStatus())
+                        .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+
+        unconfiguredServer.verify();
+    }
 }

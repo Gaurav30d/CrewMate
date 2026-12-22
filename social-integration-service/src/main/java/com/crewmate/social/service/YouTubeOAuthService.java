@@ -1,5 +1,6 @@
 package com.crewmate.social.service;
 
+import com.crewmate.social.config.GoogleOAuthConfig;
 import com.crewmate.social.config.GoogleOAuthProperties;
 import com.crewmate.social.crypto.PkceUtils;
 import com.crewmate.social.crypto.TokenEncryptionService;
@@ -75,6 +76,7 @@ public class YouTubeOAuthService {
         if (userId == null) {
             throw new IllegalArgumentException("Authenticated user ID is required");
         }
+        GoogleOAuthConfig.requireConfigured(googleOAuthProperties);
 
         String rawState = PkceUtils.generateState();
         String codeVerifier = PkceUtils.generateCodeVerifier();
@@ -132,6 +134,7 @@ public class YouTubeOAuthService {
      * <p>Deliberately non-transactional so database locks are never held open during Google HTTP calls.
      */
     public YouTubeOAuthConnectionResponse handleCallback(String code, String state, String error) {
+        GoogleOAuthConfig.requireConfigured(googleOAuthProperties);
         if (error != null && !error.isBlank()) {
             consumeMatchingStateIfPresent(state);
             throw new OAuthCallbackException(

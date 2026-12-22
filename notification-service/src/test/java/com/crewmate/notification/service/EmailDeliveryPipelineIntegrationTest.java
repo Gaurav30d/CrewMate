@@ -14,12 +14,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -58,6 +60,9 @@ class EmailDeliveryPipelineIntegrationTest {
 
     @Autowired
     private EmailDeliveryPublisher emailDeliveryPublisher;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -285,6 +290,26 @@ class EmailDeliveryPipelineIntegrationTest {
         EmailDelivery capped = emailDeliveryRepository.findById(delivery.getId()).orElseThrow();
         long delayMs = Duration.between(beforeCapCheck, capped.getNextAttemptAt()).toMillis();
         assertThat(delayMs).isBetween(295_000L, 301_000L);
+    }
+
+    @Test
+    void outdatedBacklogIsExpiredWhileRecentRemindersAreStillSent() {
+        UUID outdatedEventId = UUID.randomUUID();
+        UUID recentEventId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(authUserEmailClient.fetchUserEmail(userId)).thenReturn("creator@crewmate.test");
+        enqueueReminder(outdatedEventId, userId, "Queued while email was disabled");
+        enqueueReminder(recentEventId, userId, "Fresh reminder");
+        jdbcTemplate.update("UPDATE email_deliveries SET created_at = ? WHERE event_id = ?",
+                Timestamp.from(Instant.now().minus(Duration.ofHours(25))), outdatedEventId);
+
+        assertThat(emailDeliveryPublisher.publishPendingEmails()).isEqualTo(1);
+
+        EmailDelivery outdated = emailDeliveryRepository.findByEventId(outdatedEventId).orElseThrow();
+        assertThat(outdated.getStatus()).isEqualTo(EmailDeliveryStatus.FAILED);
+        assertThat(outdated.getLastError()).startsWith("Expired");
+        assertThat(emailDeliveryRepository.findByEventId(recentEventId).orElseThrow().getStatus())
+                .isEqualTo(EmailDeliveryStatus.SENT);
     }
 
     private void enqueueReminder(UUID eventId, UUID userId, String taskTitle) {

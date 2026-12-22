@@ -28,6 +28,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Google redirects the user-agent here without a CrewMate Bearer JWT; state + PKCE protect this endpoint.
                         .requestMatchers(HttpMethod.GET, "/api/integrations/youtube/oauth/callback").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions

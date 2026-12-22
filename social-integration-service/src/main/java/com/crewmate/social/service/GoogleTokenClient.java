@@ -1,6 +1,7 @@
 package com.crewmate.social.service;
 
 import com.crewmate.social.config.GoogleApiProperties;
+import com.crewmate.social.config.GoogleOAuthConfig;
 import com.crewmate.social.config.GoogleOAuthProperties;
 import com.crewmate.social.dto.GoogleTokenResult;
 import com.crewmate.social.exception.GoogleAuthorizationRevokedException;
@@ -85,6 +86,7 @@ public class GoogleTokenClient {
         if (codeVerifier == null || codeVerifier.isBlank()) {
             throw new OAuthCallbackException(HttpStatus.BAD_REQUEST, "PKCE verifier is required");
         }
+        GoogleOAuthConfig.requireConfigured(oauthProperties);
 
         MultiValueMap<String, String> formBody = new LinkedMultiValueMap<>();
         formBody.add("code", authorizationCode);
@@ -107,6 +109,7 @@ public class GoogleTokenClient {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new GoogleAuthorizationRevokedException();
         }
+        GoogleOAuthConfig.requireConfigured(oauthProperties);
 
         MultiValueMap<String, String> formBody = new LinkedMultiValueMap<>();
         formBody.add("refresh_token", refreshToken);

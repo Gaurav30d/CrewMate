@@ -6,6 +6,7 @@ import com.crewmate.aigen.common.exception.ResourceNotFoundException;
 import com.crewmate.aigen.config.SocialServiceProperties;
 import com.crewmate.aigen.dto.MonthlyChannelAnalyticsComparisonDto;
 import com.crewmate.aigen.dto.MonthlyComparisonWindow;
+import com.crewmate.aigen.dto.SocialAccountDto;
 import com.crewmate.aigen.dto.YouTubeChannelAnalyticsDto;
 import com.crewmate.aigen.dto.YouTubeVideoAnalyticsPageDto;
 import org.junit.jupiter.api.Test;
@@ -556,6 +557,181 @@ class SocialAnalyticsClientTest {
         assertThatThrownBy(() -> client.fetchVideoAnalytics(accountId, start, end, 10, jwt))
                 .isInstanceOf(AiGenerationException.class)
                 .satisfies(ex -> assertThat(((AiGenerationException) ex).getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY));
+        server.verify();
+    }
+
+    @Test
+    void fetchesConnectedAccountWithExactPathAndBearerJwt(CapturedOutput logs) {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SocialAnalyticsClient client = new SocialAnalyticsClient(
+                builder,
+                new SocialServiceProperties(BASE_URL, 1000, 5000)
+        );
+
+        UUID accountId = UUID.randomUUID();
+        String jwt = "header.payload.account-jwt";
+
+        server.expect(requestTo(BASE_URL + "/api/integrations/accounts/" + accountId))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt))
+                .andRespond(withSuccess("""
+                        {
+                          "accountId": "%s",
+                          "platform": "YOUTUBE",
+                          "externalAccountId": "UCNUgKxna_dfRFRh4E0nse_Q",
+                          "externalAccountName": "Just Being Gaurav",
+                          "externalAccountUrl": "https://www.youtube.com/channel/UCNUgKxna_dfRFRh4E0nse_Q",
+                          "connectionStatus": "ACTIVE",
+                          "grantedScopes": [
+                            "https://www.googleapis.com/auth/youtube.readonly",
+                            "https://www.googleapis.com/auth/yt-analytics.readonly"
+                          ],
+                          "tokenExpiresAt": "2026-12-15T19:00:00Z",
+                          "createdAt": "2026-12-01T10:00:00Z",
+                          "updatedAt": "2026-12-15T18:00:00Z"
+                        }
+                        """.formatted(accountId), MediaType.APPLICATION_JSON));
+
+        SocialAccountDto account = client.fetchAccount(accountId, jwt);
+
+        assertThat(account.accountId()).isEqualTo(accountId);
+        assertThat(account.platform()).isEqualTo("YOUTUBE");
+        assertThat(account.externalAccountId()).isEqualTo("UCNUgKxna_dfRFRh4E0nse_Q");
+        assertThat(account.externalAccountName()).isEqualTo("Just Being Gaurav");
+        assertThat(account.connectionStatus()).isEqualTo("ACTIVE");
+        assertThat(account.grantedScopes()).containsExactly(
+                "https://www.googleapis.com/auth/youtube.readonly",
+                "https://www.googleapis.com/auth/yt-analytics.readonly"
+        );
+        assertThat(logs.getOut()).doesNotContain(jwt);
+        server.verify();
+    }
+
+    @Test
+    void fetchesPaginatedVideosWithUrlEncodedPageTokenAndDateSizeParams(CapturedOutput logs) {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SocialAnalyticsClient client = new SocialAnalyticsClient(
+                builder,
+                new SocialServiceProperties(BASE_URL, 1000, 5000)
+        );
+
+        UUID accountId = UUID.randomUUID();
+        String jwt = "header.payload.videos-page-jwt";
+        String rawPageToken = "CAMQ+Ao/=";
+        LocalDate start = LocalDate.of(2026, 11, 15);
+        LocalDate end = LocalDate.of(2026, 12, 12);
+
+        server.expect(requestTo(startsWith(BASE_URL + "/api/integrations/accounts/" + accountId + "/analytics/videos?")))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt))
+                .andExpect(req -> {
+                    String rawQuery = req.getURI().getRawQuery();
+                    assertThat(rawQuery).contains("pageToken=CAMQ%2BAo%2F%3D");
+                    assertThat(rawQuery).contains("size=10");
+                    assertThat(rawQuery).contains("startDate=2026-11-15");
+                    assertThat(rawQuery).contains("endDate=2026-12-12");
+                })
+                .andRespond(withSuccess("""
+                        {
+                          "items": [
+                            {
+                              "videoId": "vid-page-2",
+                              "title": "System Design Walkthrough",
+                              "description": "Architecture breakdown",
+                              "thumbnailUrl": "https://img.example/vid2.jpg",
+                              "publishedAt": "2026-12-10T10:00:00Z",
+                              "durationSeconds": 420,
+                              "privacyStatus": "public",
+                              "analytics": {
+                                "views": 320,
+                                "estimatedMinutesWatched": 910,
+                                "averageViewDurationSeconds": 170,
+                                "likes": 24,
+                                "comments": 5,
+                                "shares": 2,
+                                "subscribersGained": 6,
+                                "subscribersLost": 0
+                              }
+                            }
+                          ],
+                          "nextPageToken": "NEXT_TOKEN",
+                          "prevPageToken": "PREV_TOKEN",
+                          "totalResults": 18,
+                          "startDate": "2026-11-15",
+                          "endDate": "2026-12-12"
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        YouTubeVideoAnalyticsPageDto page =
+                client.fetchVideoAnalytics(accountId, start, end, rawPageToken, 10, jwt);
+
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().getFirst().videoId()).isEqualTo("vid-page-2");
+        assertThat(page.nextPageToken()).isEqualTo("NEXT_TOKEN");
+        assertThat(page.prevPageToken()).isEqualTo("PREV_TOKEN");
+        assertThat(page.totalResults()).isEqualTo(18);
+        assertThat(logs.getOut()).doesNotContain(jwt);
+        server.verify();
+    }
+
+    @Test
+    void mapsAccountLookupErrorsSafelyWithoutLeakingBodiesOrJwt(CapturedOutput logs) {
+        UUID accountId = UUID.randomUUID();
+        String jwt = "header.payload.account-error-jwt";
+
+        assertAccountError(accountId, jwt, HttpStatus.NOT_FOUND, ResourceNotFoundException.class, HttpStatus.NOT_FOUND);
+        assertAccountStatus(accountId, jwt, HttpStatus.BAD_REQUEST, HttpStatus.BAD_REQUEST);
+        assertAccountStatus(accountId, jwt, HttpStatus.UNAUTHORIZED, HttpStatus.UNAUTHORIZED);
+        assertAccountStatus(accountId, jwt, HttpStatus.FORBIDDEN, HttpStatus.FORBIDDEN);
+        assertAccountStatus(accountId, jwt, HttpStatus.CONFLICT, HttpStatus.CONFLICT);
+        assertAccountStatus(accountId, jwt, HttpStatus.TOO_MANY_REQUESTS, HttpStatus.SERVICE_UNAVAILABLE);
+        assertAccountStatus(accountId, jwt, HttpStatus.BAD_GATEWAY, HttpStatus.BAD_GATEWAY);
+        assertAccountStatus(accountId, jwt, HttpStatus.SERVICE_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE);
+
+        assertThat(logs.getOut()).doesNotContain(jwt);
+    }
+
+    private void assertAccountError(
+            UUID accountId,
+            String jwt,
+            HttpStatus upstreamStatus,
+            Class<? extends Throwable> exceptionType,
+            HttpStatus ignoredExpectedStatus
+    ) {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SocialAnalyticsClient client = new SocialAnalyticsClient(
+                builder, new SocialServiceProperties(BASE_URL, 1000, 5000)
+        );
+        server.expect(requestTo(BASE_URL + "/api/integrations/accounts/" + accountId))
+                .andRespond(withStatus(upstreamStatus).contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"sensitive-upstream-detail\"}"));
+        assertThatThrownBy(() -> client.fetchAccount(accountId, jwt))
+                .isInstanceOf(exceptionType)
+                .hasMessageNotContaining("sensitive-upstream-detail")
+                .hasMessageNotContaining(jwt);
+        server.verify();
+    }
+
+    private void assertAccountStatus(
+            UUID accountId,
+            String jwt,
+            HttpStatus upstreamStatus,
+            HttpStatus expectedStatus
+    ) {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SocialAnalyticsClient client = new SocialAnalyticsClient(
+                builder, new SocialServiceProperties(BASE_URL, 1000, 5000)
+        );
+        server.expect(requestTo(BASE_URL + "/api/integrations/accounts/" + accountId))
+                .andRespond(withStatus(upstreamStatus).contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"sensitive-upstream-detail\"}"));
+        assertThatThrownBy(() -> client.fetchAccount(accountId, jwt))
+                .isInstanceOf(AiGenerationException.class)
+                .satisfies(ex -> assertThat(((AiGenerationException) ex).getStatus()).isEqualTo(expectedStatus))
+                .hasMessageNotContaining("sensitive-upstream-detail")
+                .hasMessageNotContaining(jwt);
         server.verify();
     }
 }

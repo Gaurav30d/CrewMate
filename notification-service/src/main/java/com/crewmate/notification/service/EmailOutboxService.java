@@ -5,6 +5,7 @@ import com.crewmate.notification.entity.EmailDeliveryStatus;
 import com.crewmate.notification.repository.EmailDeliveryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,20 +36,33 @@ public class EmailOutboxService {
 
     private final EmailDeliveryRepository emailDeliveryRepository;
     private final Clock clock;
+    private final Duration maxAge;
 
-    public EmailOutboxService(EmailDeliveryRepository emailDeliveryRepository, Clock clock) {
+    public EmailOutboxService(
+            EmailDeliveryRepository emailDeliveryRepository,
+            Clock clock,
+            @Value("${crewmate.email.outbox.max-age:24h}") Duration maxAge
+    ) {
+        if (maxAge.isZero() || maxAge.isNegative()) {
+            throw new IllegalArgumentException("crewmate.email.outbox.max-age must be positive");
+        }
         this.emailDeliveryRepository = emailDeliveryRepository;
         this.clock = clock;
+        this.maxAge = maxAge;
     }
 
     /**
      * Recovers abandoned {@code PROCESSING} records older than {@code staleProcessingTimeout}
      * and atomically claims the next eligible batch of {@code PENDING} records using {@code SKIP LOCKED}.
+     * Records older than the configured maximum age are failed first: reminders keep accumulating while
+     * email is disabled, and enabling it must not send creators a burst of outdated messages.
      */
     @Transactional
     public List<EmailDelivery> claimPendingDeliveries(int batchSize, int maxRetries, Duration staleProcessingTimeout) {
         Instant now = currentMillis();
         Instant staleBefore = now.minus(staleProcessingTimeout);
+
+        expireOutdatedDeliveries(now);
 
         List<UUID> staleIds = emailDeliveryRepository.findStaleCandidateIds(
                 EmailDeliveryStatus.PROCESSING,
@@ -312,6 +326,18 @@ public class EmailOutboxService {
                     nextRetryCount, eventId, taskId, nextAttemptAt);
         }
         return true;
+    }
+
+    private void expireOutdatedDeliveries(Instant now) {
+        int expired = emailDeliveryRepository.expirePendingCreatedBefore(
+                EmailDeliveryStatus.PENDING,
+                now.minus(maxAge),
+                EmailDeliveryStatus.FAILED,
+                "Expired: not delivered within " + maxAge
+        );
+        if (expired > 0) {
+            log.warn("Expired {} undelivered reminder email(s) older than {}", expired, maxAge);
+        }
     }
 
     private Instant currentMillis() {

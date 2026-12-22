@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ public class YouTubeVideoAnalyticsService {
     private final YouTubeAccessTokenResolver tokenResolver;
     private final YouTubeVideoClient videoClient;
     private final YouTubeAnalyticsClient analyticsClient;
+    private final YouTubeAnalyticsCache analyticsCache;
     private final Clock clock;
 
     public YouTubeVideoAnalyticsService(
@@ -49,12 +51,14 @@ public class YouTubeVideoAnalyticsService {
             YouTubeAccessTokenResolver tokenResolver,
             YouTubeVideoClient videoClient,
             YouTubeAnalyticsClient analyticsClient,
+            YouTubeAnalyticsCache analyticsCache,
             Clock clock
     ) {
         this.socialAccountService = socialAccountService;
         this.tokenResolver = tokenResolver;
         this.videoClient = videoClient;
         this.analyticsClient = analyticsClient;
+        this.analyticsCache = analyticsCache;
         this.clock = clock;
     }
 
@@ -82,6 +86,21 @@ public class YouTubeVideoAnalyticsService {
                 REQUIRED_SCOPES
         );
 
+        return analyticsCache.getOrLoad(
+                account,
+                "videos",
+                Arrays.asList(dateRange.startDate(), dateRange.endDate(), pageSize, normalizedPageToken),
+                VideoAnalyticsPageResponse.class,
+                () -> fetchVideoAnalyticsPage(account, dateRange, normalizedPageToken, pageSize)
+        );
+    }
+
+    private VideoAnalyticsPageResponse fetchVideoAnalyticsPage(
+            SocialAccount account,
+            YouTubeAnalyticsValidationSupport.ResolvedDateRange dateRange,
+            String normalizedPageToken,
+            int pageSize
+    ) {
         String channelId = account.getExternalAccountId();
         VideoAnalyticsBundle bundle = tokenResolver.executeWithValidAccessToken(account, accessToken -> {
             String uploadsPlaylistId = videoClient.resolveUploadsPlaylistId(accessToken, channelId);
@@ -124,8 +143,8 @@ public class YouTubeVideoAnalyticsService {
         List<VideoAnalyticsItem> items = assembleOrderedItems(bundle);
         log.info(
                 "Retrieved YouTube video analytics list accountId={} userId={} itemCount={}",
-                accountId,
-                userId,
+                account.getId(),
+                account.getUserId(),
                 items.size()
         );
 
@@ -161,6 +180,20 @@ public class YouTubeVideoAnalyticsService {
                 REQUIRED_SCOPES
         );
 
+        return analyticsCache.getOrLoad(
+                account,
+                "video-detail",
+                List.of(dateRange.startDate(), dateRange.endDate(), validatedVideoId),
+                VideoAnalyticsDetailResponse.class,
+                () -> fetchVideoAnalyticsDetail(account, dateRange, validatedVideoId)
+        );
+    }
+
+    private VideoAnalyticsDetailResponse fetchVideoAnalyticsDetail(
+            SocialAccount account,
+            YouTubeAnalyticsValidationSupport.ResolvedDateRange dateRange,
+            String validatedVideoId
+    ) {
         String channelId = account.getExternalAccountId();
         VideoDetailBundle bundle = tokenResolver.executeWithValidAccessToken(account, accessToken -> {
             List<VideoMetadata> metadataList = videoClient.fetchVideosMetadata(
@@ -209,8 +242,8 @@ public class YouTubeVideoAnalyticsService {
 
         log.info(
                 "Retrieved YouTube video analytics detail accountId={} userId={} daysCount={}",
-                accountId,
-                userId,
+                account.getId(),
+                account.getUserId(),
                 dailyMetrics.size()
         );
 

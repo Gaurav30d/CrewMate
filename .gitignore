@@ -56,3 +56,6 @@ target/
 
 frontend/node_modules/
 frontend/dist/
+
+# Local-only notes
+INTERVIEW_PREPARATION.md

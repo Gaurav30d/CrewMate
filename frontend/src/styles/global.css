@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './typography.css';
+
+@layer base {
+  :root { color-scheme: light; }
+  html { background: var(--color-surface); }
+  body { color: var(--color-ink); min-height: 100dvh; }
+  button:not(:disabled), [role='button'], select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: var(--color-mustard); color: var(--color-ink); }
+  time, table { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white);
+    /* 16px stops iOS from zooming into the field. */
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  select.field {
+    appearance: none;
+    padding-right: 2.25rem;
+    /* ink-muted; a CSS variable cannot be used inside an image. */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235C5B50' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+  }
+  .field::placeholder { color: var(--color-ink-muted); }
+  .field:focus-visible { outline-offset: 0; }
+  .field[aria-invalid='true'] { border-color: var(--color-danger); }
+  .field:disabled { background-color: var(--color-sunk); color: var(--color-ink-muted); }
+}
+
+/* The clipped corner that marks an idea everywhere in CrewMate. */
+@utility slip {
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

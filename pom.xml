@@ -15,6 +15,7 @@
     <name>CrewMate</name>
     <description>CrewMate</description>
     <modules>
+        <module>api-gateway</module>
         <module>auth-service</module>
         <module>user-brand-service</module>
         <module>content-service</module>

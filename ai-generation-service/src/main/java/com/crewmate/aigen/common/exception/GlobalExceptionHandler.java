@@ -70,6 +70,22 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidBrandBrainAnalysisRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidBrandBrainAnalysisRequest(
+            InvalidBrandBrainAnalysisRequestException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidIdeationRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidIdeationRequest(
+            InvalidIdeationRequestException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleResourceNotFound(
             ResourceNotFoundException ex,

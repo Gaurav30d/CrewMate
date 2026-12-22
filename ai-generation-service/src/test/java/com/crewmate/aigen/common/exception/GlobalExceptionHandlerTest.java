@@ -44,6 +44,11 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Reporting data is not yet available"));
+
+        mockMvc.perform(get("/test/errors").param("type", "invalid-ideation"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Provide creator instructions or profile context first"));
     }
 
     @Test
@@ -65,6 +70,7 @@ class GlobalExceptionHandlerTest {
                 case "unavailable" -> throw new AiGenerationException(HttpStatus.SERVICE_UNAVAILABLE, "Upstream temporarily unavailable");
                 case "default-ai" -> throw new AiGenerationException("Default provider error");
                 case "invalid-request" -> throw new InvalidAnalyticsRequestException("Reporting data is not yet available");
+                case "invalid-ideation" -> throw new InvalidIdeationRequestException("Provide creator instructions or profile context first");
                 case "unexpected-illegal-arg" -> throw new IllegalArgumentException("Internal secret invariant broken");
                 default -> throw new IllegalStateException("Unhandled test case");
             }

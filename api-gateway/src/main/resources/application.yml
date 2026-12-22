@@ -1,0 +1,63 @@
+server:
+  port: ${SERVER_PORT:8090}
+
+spring:
+  application:
+    name: api-gateway
+  http:
+    clients:
+      connect-timeout: ${GATEWAY_CONNECT_TIMEOUT:2s}
+      # Must exceed the slowest AI generation (Gemini call timeout x attempts, plus context retrieval).
+      read-timeout: ${GATEWAY_READ_TIMEOUT:120s}
+      redirects: dont-follow
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          websocket:
+            enabled: false
+          # Internal endpoints (/api/internal/**) deliberately have no route.
+          routes:
+            - id: auth-service
+              uri: ${AUTH_SERVICE_BASE_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/auth/**
+            - id: user-brand-service
+              uri: ${USER_BRAND_SERVICE_BASE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/profiles/**,/api/brand-brain/**
+            - id: content-service
+              uri: ${CONTENT_SERVICE_BASE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/ideas/**,/api/library/**,/api/calendar/**,/api/tasks/**
+            - id: ai-generation-service
+              uri: ${AI_GENERATION_SERVICE_BASE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/generations/**
+            # POST /api/notifications is a manual test endpoint; notifications are created from Kafka events.
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_BASE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/notifications/**
+                - Method=GET,PATCH,DELETE
+            - id: social-integration-service
+              uri: ${SOCIAL_SERVICE_BASE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/integrations/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+crewmate:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:crewmate-auth-service}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

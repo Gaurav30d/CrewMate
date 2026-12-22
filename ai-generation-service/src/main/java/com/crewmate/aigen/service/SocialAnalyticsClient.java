@@ -6,6 +6,7 @@ import com.crewmate.aigen.common.exception.ResourceNotFoundException;
 import com.crewmate.aigen.config.SocialServiceProperties;
 import com.crewmate.aigen.dto.MonthlyChannelAnalyticsComparisonDto;
 import com.crewmate.aigen.dto.MonthlyComparisonWindow;
+import com.crewmate.aigen.dto.SocialAccountDto;
 import com.crewmate.aigen.dto.YouTubeChannelAnalyticsDto;
 import com.crewmate.aigen.dto.YouTubeVideoAnalyticsPageDto;
 import org.slf4j.Logger;
@@ -26,7 +27,9 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
@@ -114,6 +117,43 @@ public class SocialAnalyticsClient {
     }
 
     /**
+     * Retrieves connected social account metadata for an owned connected account.
+     */
+    public SocialAccountDto fetchAccount(UUID accountId, String bearerToken) {
+        requireAccountId(accountId);
+        requireBearerToken(bearerToken);
+
+        SocialAccountDto response = executeGet(
+                accountId,
+                bearerToken,
+                uriBuilder -> uriBuilder
+                        .path("/api/integrations/accounts/{accountId}")
+                        .build(accountId),
+                SocialAccountDto.class
+        );
+
+        if (response == null || response.accountId() == null) {
+            log.warn("Social Integration Service returned empty social account for accountId={}", accountId);
+            throw new AiGenerationException(HttpStatus.BAD_GATEWAY, SAFE_UPSTREAM_ERROR);
+        }
+
+        return new SocialAccountDto(
+                response.accountId(),
+                response.platform(),
+                response.externalAccountId(),
+                response.externalAccountName(),
+                response.externalAccountUrl(),
+                response.connectionStatus(),
+                response.grantedScopes() != null
+                        ? response.grantedScopes().stream().filter(Objects::nonNull).toList()
+                        : List.of(),
+                response.tokenExpiresAt(),
+                response.createdAt(),
+                response.updatedAt()
+        );
+    }
+
+    /**
      * Retrieves a single sampled page of uploaded videos paired with reporting-window analytics.
      */
     public YouTubeVideoAnalyticsPageDto fetchVideoAnalytics(
@@ -123,20 +163,49 @@ public class SocialAnalyticsClient {
             Integer size,
             String bearerToken
     ) {
+        return fetchVideoAnalytics(accountId, startDate, endDate, null, size, bearerToken);
+    }
+
+    /**
+     * Retrieves a cursor-paginated page of uploaded videos paired with reporting-window analytics.
+     */
+    public YouTubeVideoAnalyticsPageDto fetchVideoAnalytics(
+            UUID accountId,
+            LocalDate startDate,
+            LocalDate endDate,
+            String pageToken,
+            Integer size,
+            String bearerToken
+    ) {
         requireAccountId(accountId);
         validateDateRange(startDate, endDate);
         int resolvedSize = validatePageSize(size);
+        String normalizedPageToken = pageToken != null && !pageToken.isBlank() ? pageToken.trim() : null;
         requireBearerToken(bearerToken);
+
+        Map<String, Object> uriVars = new HashMap<>();
+        uriVars.put("accountId", accountId);
+        uriVars.put("startDate", startDate.toString());
+        uriVars.put("endDate", endDate.toString());
+        uriVars.put("size", resolvedSize);
+        if (normalizedPageToken != null) {
+            uriVars.put("pageToken", normalizedPageToken);
+        }
 
         YouTubeVideoAnalyticsPageDto response = executeGet(
                 accountId,
                 bearerToken,
-                uriBuilder -> uriBuilder
-                        .path("/api/integrations/accounts/{accountId}/analytics/videos")
-                        .queryParam("startDate", "{startDate}")
-                        .queryParam("endDate", "{endDate}")
-                        .queryParam("size", "{size}")
-                        .build(accountId, startDate.toString(), endDate.toString(), resolvedSize),
+                uriBuilder -> {
+                    uriBuilder
+                            .path("/api/integrations/accounts/{accountId}/analytics/videos")
+                            .queryParam("startDate", "{startDate}")
+                            .queryParam("endDate", "{endDate}")
+                            .queryParam("size", "{size}");
+                    if (normalizedPageToken != null) {
+                        uriBuilder.queryParam("pageToken", "{pageToken}");
+                    }
+                    return uriBuilder.build(uriVars);
+                },
                 YouTubeVideoAnalyticsPageDto.class
         );
 

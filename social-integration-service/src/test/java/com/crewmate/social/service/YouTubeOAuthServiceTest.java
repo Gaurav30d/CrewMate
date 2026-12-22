@@ -1,5 +1,6 @@
 package com.crewmate.social.service;
 
+import com.crewmate.social.config.GoogleOAuthConfig;
 import com.crewmate.social.config.GoogleOAuthProperties;
 import com.crewmate.social.crypto.PkceUtils;
 import com.crewmate.social.crypto.TokenEncryptionService;
@@ -10,6 +11,7 @@ import com.crewmate.social.entity.OAuthTransaction;
 import com.crewmate.social.entity.SocialConnectionStatus;
 import com.crewmate.social.entity.SocialPlatform;
 import com.crewmate.social.exception.OAuthCallbackException;
+import com.crewmate.social.exception.SocialIntegrationException;
 import com.crewmate.social.repository.OAuthTransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -225,6 +227,33 @@ class YouTubeOAuthServiceTest {
                 .isInstanceOf(OAuthCallbackException.class)
                 .satisfies(ex -> assertThat(((OAuthCallbackException) ex).getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY));
         verifyNoInteractions(youTubeChannelClient, socialAccountService);
+    }
+
+    @Test
+    void returnsServiceUnavailableWhenGoogleOAuthIsNotConfigured() {
+        YouTubeOAuthService unconfiguredService = new YouTubeOAuthService(
+                new GoogleOAuthProperties("", "", "http://localhost:8090/api/integrations/youtube/oauth/callback"),
+                oauthTransactionRepository,
+                tokenEncryptionService,
+                googleTokenClient,
+                youTubeChannelClient,
+                socialAccountService,
+                Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
+        );
+
+        assertThatThrownBy(() -> unconfiguredService.initiateAuthorization(UUID.randomUUID()))
+                .isInstanceOf(SocialIntegrationException.class)
+                .satisfies(ex -> assertThat(((SocialIntegrationException) ex).getStatus())
+                        .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE))
+                .hasMessage(GoogleOAuthConfig.OAUTH_UNCONFIGURED_MESSAGE);
+
+        assertThatThrownBy(() -> unconfiguredService.handleCallback("code", "state", null))
+                .isInstanceOf(SocialIntegrationException.class)
+                .satisfies(ex -> assertThat(((SocialIntegrationException) ex).getStatus())
+                        .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE))
+                .hasMessage(GoogleOAuthConfig.OAUTH_UNCONFIGURED_MESSAGE);
+
+        verifyNoInteractions(oauthTransactionRepository, googleTokenClient, youTubeChannelClient, socialAccountService);
     }
 
     private String decode(String value) {

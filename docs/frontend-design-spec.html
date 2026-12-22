@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CrewMate frontend design spec</title>
+<meta name="claude:search" content="Frontend audit and UI/UX design specification for CrewMate, a creator workspace. Includes a scrubbable landing-page storyboard, colour and type tokens, dashboard and calendar wireframes, component rules, API mapping, build phases and risks. Warm paper background with terracotta accents.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Gochi+Hand&family=Space+Grotesk:wght@500..700&display=swap">
+<style>
+:root{color-scheme:light;--paper:#F1EFE5;--surface:#FBFAF5;--sunk:#E8E5D8;--line:#D8D4C3;--line2:#8C897A;--ink:#292A24;--ink2:#5C5B50;--terra:#E65C38;--fill:#CB4720;--link:#A93A1B;--mustard:#E8BD4B;--sage:#89977C;--danger:#A3262A;--hand:"Gochi Hand","Comic Sans MS",cursive;--disp:"Space Grotesk",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--disp);line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,50px);font-weight:600;letter-spacing:-.025em}
+h2{font-size:clamp(25px,3vw,34px);font-weight:600;letter-spacing:-.02em;margin-bottom:14px}
+h3{font-size:18px;font-weight:600;margin:30px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+ul,ol{margin:0 0 14px;padding-left:20px;max-width:74ch}li{margin:5px 0}
+a{color:var(--link)}
+code{font:13.5px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+pre{background:var(--ink);color:#F1EFE5;padding:18px 20px;border-radius:10px;overflow-x:auto;margin:0 0 16px}pre code{overflow-wrap:normal;white-space:pre}
+.band{padding:clamp(34px,4.6vw,64px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.alt{background:var(--surface)}
+.scroll{overflow-x:auto}
+nav.toc{position:sticky;top:0;z-index:9;background:var(--ink)}
+nav.toc .scroll{display:flex;gap:2px;max-width:1180px;margin:auto;padding:0 max(0px,calc(16px - 5vw))}
+nav.toc a{flex:none;color:#F1EFE5;text-decoration:none;font-size:14px;padding:12px 11px}nav.toc a:hover{background:#45463d}
+:focus-visible{outline:2px solid var(--fill);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:0 0 16px}
+th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--ink);padding:8px 14px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:9px 14px 9px 0;vertical-align:top}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px 48px}
+.cap{font-size:14px;color:var(--ink2)}
+.hand{font-family:var(--hand);color:var(--link);font-size:19px;line-height:1.15}
+
+/* storyboard */
+.story{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:28px;align-items:center;margin-top:30px}
+.say h2{font-size:clamp(30px,4vw,48px)}.say p{color:var(--ink2);min-height:5em}
+.num{display:inline-grid;place-items:center;width:42px;height:42px;border:2px solid var(--terra);border-radius:52% 48% 55% 45%/47% 55% 45% 53%;font:600 19px var(--disp);margin-bottom:14px}
+.desk{position:relative;aspect-ratio:4/3;border-radius:16px;background:var(--sunk);overflow:hidden}
+.pan{position:absolute;inset:6%;background:var(--surface);border:1px solid var(--line);border-radius:12px;opacity:0;font-size:16px;line-height:1.4}
+.pan>b{position:absolute;left:4%;top:3.5%;font:600 15px var(--disp)}
+.pan>div{position:absolute}
+.slip{position:absolute;left:0;top:0;width:30%;background:#F6E6B5;padding:10px 12px;font-size:15px;line-height:1.28;clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,0 100%);will-change:transform}
+.slip.me{background:var(--mustard);font-weight:600;z-index:3}
+.scrub{position:relative;margin-top:18px}
+.scrub svg{display:block;width:100%;height:44px;overflow:visible}
+.scrub input{position:absolute;inset:0;width:100%;height:44px;opacity:0;cursor:grab;margin:0}
+.scrub:has(input:focus-visible){outline:2px solid var(--fill);outline-offset:4px;border-radius:6px}
+.chs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 15px "DM Sans",system-ui,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--line2);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+@media(max-width:760px){.story{grid-template-columns:minmax(0,1fr);gap:12px}.desk{aspect-ratio:4/5}.slip{font-size:13px;padding:7px 8px}.pan{font-size:13px}.say p{min-height:0}}
+
+/* swatches */
+.sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(150px,24%),1fr));gap:0;border-radius:12px;overflow:hidden;margin-bottom:18px}
+.sw div{padding:58px 14px 14px;font-size:14px;line-height:1.35}.sw b{display:block;font-family:var(--disp);font-size:16px}
+
+/* wireframes */
+.wf{background:var(--surface);border:1px solid var(--line2);border-radius:12px;overflow:hidden;font-size:14px;line-height:1.4;margin:18px 0}
+.alt .wf{background:#fff}
+.app{display:grid;grid-template-columns:196px minmax(0,1fr);min-width:860px}
+.side{background:var(--paper);border-right:1px solid var(--line);padding:16px 10px}
+.side b{font:600 17px var(--disp);padding:0 10px}.side i{display:block;font-style:normal;font-size:13px;color:var(--ink2);padding:14px 10px 3px}
+.side span{display:block;padding:6px 10px;border-radius:6px}.side .on{background:var(--sunk);font-weight:600}
+.main{padding:22px 28px 28px}.main h4{font:600 22px var(--disp);margin:0}
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:34px;margin-top:20px}
+.lab{font-weight:600;border-bottom:1px solid var(--line);padding-bottom:6px;margin:22px 0 2px;display:flex;justify-content:space-between}.cols .lab:first-child{margin-top:0}
+.lab small,.rw small{font-weight:400;color:var(--ink2);font-size:13px}
+.rw{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.rw>span:not(.m){flex:1}.rw time{width:46px;color:var(--ink2)}
+.m{flex:none;width:16px;height:16px;border-radius:50%;display:inline-block;border:2px solid var(--line2);vertical-align:-3px}
+.m.pl{border-style:dotted;border-color:var(--ink2)}.m.pr{border-color:#7A5706;background:linear-gradient(90deg,var(--mustard) 50%,transparent 50%)}.m.rd{border-color:#4F5D43;background:var(--sage)}.m.pb{border-color:var(--ink);background:var(--ink);box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px #fff}.m.od{border-color:var(--danger);border-radius:3px;transform:rotate(45deg) scale(.8)}.m.ca{border-color:var(--line2);background:linear-gradient(45deg,transparent 42%,var(--line2) 42% 58%,transparent 58%)}
+.btn{background:var(--fill);color:#fff;border-radius:8px;padding:7px 13px;font-weight:600;display:inline-block}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:start}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:8px}
+.wk>div{background:#fff;padding:7px;min-height:92px;font-size:13px}.wk .td{background:#FBF1D6}.wk b{display:block;font-weight:600}
+.cal{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));margin-top:16px;border:1px solid var(--line);font-size:13px}
+.cal>*{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;min-height:46px}
+.cal .h{font-weight:600;min-height:0}.cal .td{background:#FBF1D6}.cal u{text-decoration:none;color:var(--ink2)}
+.ev{display:block;border:1px solid var(--line2);border-radius:6px;padding:5px 6px;background:#fff;line-height:1.3}.ev.pl{border-style:dashed}.ev.rd{background:#E3E8DB;border-color:#4F5D43}.ev.pb{background:var(--ink);color:var(--paper);border-color:var(--ink)}.ev.sl{background:#F8EBC4;border-color:#7A5706}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0;font-size:14px}
+.ph{display:flex;gap:26px;flex-wrap:wrap;margin:18px 0}.phone{width:270px;border:1.5px solid var(--ink);border-radius:26px;background:#fff;overflow:hidden;font-size:14px;line-height:1.4}.phone>div{padding:18px 16px}.phone footer{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);font-size:13px;text-align:center;padding:10px 4px}
+.big{font:600 24px/1.15 var(--disp)}
+.dec{counter-reset:d;list-style:none;padding:0;max-width:none;display:grid;gap:0}.dec li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:4px 36px;padding:16px 0;border-top:1px solid var(--line2);margin:0}.dec b{font:600 18px/1.3 var(--disp)}
+@media(max-width:700px){.dec li{grid-template-columns:minmax(0,1fr)}}
+.phase{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:4px 28px;padding:14px 0;border-top:1px solid var(--line)}.phase b{font:600 17px/1.3 var(--disp)}.phase p{margin:0}
+@media(max-width:600px){.phase{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.6em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.6em;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])'))c.dataset.l=c.closest('table').rows[0].cells[c.cellIndex]?.textContent||''}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>CrewMate frontend design specification</h1>
+<p style="margin-top:14px">For review, 22 December 2026. The frontend is still the untouched Vite starter, so there is nothing to migrate. The backend covers most of the brief; connecting YouTube from a browser is the one feature it currently makes impossible. No application code has been changed.</p>
+<div class="story">
+  <div class="say"><span class="num" id="cn">1</span><h2 id="ch">It starts with a thought.</h2><p id="cp" aria-live="polite"></p></div>
+  <div class="desk" id="desk" aria-hidden="true">
+    <div class="pan"><b>Idea Vault</b></div>
+    <div class="pan"><b>AI Studio</b><div style="left:46%;top:16%;width:49%"><p style="margin:0 0 8px;color:var(--ink2)">Hooks from this idea</p><p style="border-bottom:1px solid var(--line);padding-bottom:8px;margin:0 0 8px">“I filmed 12 videos in a day and hated all of them.”</p><p style="border-bottom:1px solid var(--line);padding-bottom:8px;margin:0 0 8px">“Batch filming saves time. It cost me something else.”</p><p style="margin:0">“What if one good take a day is enough?”</p></div><div class="hand" style="left:5%;top:52%;width:36%">pick the one you'd actually say →</div></div>
+    <div class="pan"><b>Script</b><div style="left:5%;top:16%;width:52%"><p style="margin:0 0 8px"><strong>Opening</strong><br>I filmed 12 videos in a day and hated all of them.</p><p style="margin:0 0 8px"><strong>Turn</strong><br>By take nine I was reading, not talking.</p><p style="margin:0"><strong>Close</strong><br>One idea, one day, one take you like.</p></div><div style="left:63%;top:46%;width:34%"><p style="margin:0 0 6px;color:var(--ink2)">Also becomes</p>YouTube Short<br>Instagram Reel<br>LinkedIn post</div></div>
+    <div class="pan"><b>This week</b><div style="left:5%;top:17%">Mon</div><div style="left:5%;top:38%">Tue</div><div style="left:5%;top:59%"><strong>Thu</strong></div><div style="left:5%;top:80%">Fri</div><div style="left:60%;top:17%"><span class="m pb"></span> Published</div><div style="left:60%;top:38%"><span class="m rd"></span> Ready</div><div style="left:60%;top:59%;width:36%"><span class="m pr"></span> Record, then edit</div><div style="left:60%;top:80%"><span class="m pl"></span> Planned</div></div>
+    <div class="pan"><b>Analytics</b><div style="left:5%;top:15%;width:90%;height:42%"><svg viewBox="0 0 300 90" preserveAspectRatio="none" width="100%" height="100%"><path d="M0 74 C40 70 60 60 90 63 S140 50 165 44 S220 40 240 22 S285 14 300 10" fill="none" stroke="#E65C38" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M0 89H300" stroke="#8C897A" vector-effect="non-scaling-stroke"/></svg></div><div style="left:46%;top:64%;width:50%"><strong>Performance Coach</strong><br>Open on the confession again. Try it as a two-part story next.</div></div>
+  </div>
+</div>
+<div class="scrub"><svg viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 C100 -10 150 54 250 22 S400 -8 500 22 S650 52 750 22 S900 -6 1000 22" fill="none" stroke="#8C897A" stroke-width="3" stroke-linecap="round" stroke-dasharray=".1 9" vector-effect="non-scaling-stroke"/><path id="thr" d="M0 22 C100 -10 150 54 250 22 S400 -8 500 22 S650 52 750 22 S900 -6 1000 22" fill="none" stroke="#E65C38" stroke-width="4" pathLength="100" stroke-dasharray="0 100"/></svg><input id="scr" type="range" min="0" max="500" value="35" aria-label="Scroll position through the landing page story"></div>
+<div class="chs" id="chs"></div>
+<p class="cap" style="margin-top:10px">Drag the thread or choose a chapter to preview the scroll. Sample content; the chart deliberately has no numbers.</p>
+</div></header>
+
+<nav class="toc" aria-label="Sections"><div class="scroll" id="toc"></div></nav>
+
+<section class="band alt" id="decisions"><div class="in"><h2>Five decisions need your answer</h2>
+<ol class="dec">
+<li><b>Is the signature idea right?</b><span>One rule runs through everything: <strong>dotted means still loose, solid means settled</strong>. On the landing page it is the thread you scrolled above. In the workspace it becomes the status marks. With the cut-corner idea slip, this is what should make CrewMate recognisable without a logo.</span></li>
+<li><b>Will you allow two small backend changes for YouTube?</b><span>I recommend yes, made separately from the frontend work. Without them “Connect YouTube” must ship as pending, and Analytics, Coach and Brand Brain analysis only work for accounts connected outside the app. Details are in <a href="#integration">backend integration</a>.</span></li>
+<li><b>Is a 15-minute sign-in acceptable for the first release?</b><span>There is no refresh token. I recommend a sign-in dialog that appears over the current page and keeps unsaved work, then a refresh-token endpoint before real users arrive.</span></li>
+<li><b>Can you re-share the reference video?</b><span>It isn't attached to this session or in the repository, so the storyboard follows your written brief only. I need it, or a link, before the landing page is built.</span></li>
+<li><b>Can I add these packages?</b><span>Runtime: <code>motion</code>, <code>radix-ui</code> and three self-hosted <code>@fontsource</code> fonts. Development: <code>vitest</code>, <code>jsdom</code> and <code>@testing-library/react</code>. Nothing else is needed.</span></li>
+</ol></div></section>
+
+<section class="band" id="audit"><div class="in"><h2>1. Current frontend: a clean, empty starter</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Area</th><th>What exists</th><th>What it means</th></tr></thead><tbody>
+<tr><td>Source</td><td><code>main.tsx</code>, <code>App.tsx</code> (Vite's counter demo), <code>App.css</code>, <code>index.css</code></td><td>Replace the demo in the first phase</td></tr>
+<tr><td>Installed, unused</td><td>React Query 5, Axios, React Router 7, lucide-react</td><td>Use all four. No provider, router or client is set up yet</td></tr>
+<tr><td>Styling</td><td>Tailwind 4 through its Vite plugin; <code>index.css</code> only imports it</td><td>Define tokens with <code>@theme</code>. <code>App.css</code> uses variables that are not defined anywhere</td></tr>
+<tr><td>Pages, routes, auth, API</td><td>None</td><td>Free choice of structure</td></tr>
+<tr><td>Design tokens, shared components</td><td>None</td><td>Built first, before any page</td></tr>
+<tr><td>Scripts</td><td><code>dev</code>, <code>build</code>, <code>lint</code>, <code>preview</code></td><td>No test script. Add one</td></tr>
+<tr><td>Health</td><td>Type check, lint and production build all pass</td><td>Starter bundle is 69 kB gzipped JavaScript</td></tr>
+<tr><td>Branding</td><td>Title is “frontend”; the favicon is a purple Vite-style bolt</td><td>Replace both</td></tr>
+<tr><td>Design resources</td><td>No design files, project skills or reference media in the repository</td><td>This document is the baseline</td></tr>
+</tbody></table></div></div></section>
+
+<section class="band alt" id="architecture"><div class="in"><h2>2. Recommended architecture: features on a shared kit</h2>
+<p>I kept your suggested structure, with three changes: API code lives inside each feature, the landing page is its own feature, and pages sit beside the feature they belong to.</p>
+<pre><code>frontend/src/
+  app/
+    App.tsx  router.tsx  providers.tsx  RouteErrorPage.tsx
+  layouts/
+    MarketingLayout.tsx  AuthLayout.tsx  WorkspaceLayout.tsx
+  components/
+    ui/          Button  IconButton  TextField  TextArea  Select  Checkbox  Dialog
+                 SidePanel  Menu  Tabs  Tooltip  Toast  StatusMark  Badge  Card
+                 DataList  Pagination  EmptyState  ErrorState  Skeleton  PendingFeature
+    layout/      Page  PageHeader  Section  Stack  SplitView
+    navigation/  Sidebar  SidebarItem  MobileTabBar  CreateMenu  NotificationBell
+    motion/      Reveal  Presence  PageTransition  motionTokens.ts
+    doodles/     Thread  Arrow  Circle  Underline  Slip
+  features/
+    landing/     LandingPage  StoryStage  StoryStatic  chapters.ts  useStoryProgress.ts
+                 scenes/  VaultScene  StudioScene  MakingScene  RhythmScene  GrowthScene
+    auth/        LoginPage  RegisterPage  SessionProvider  ReauthDialog  RequireAuth
+    dashboard/   OverviewPage  AttentionList  TodayList  WeekStrip  InProduction  RecentIdeas
+    ideas/       IdeaVaultPage  IdeaRow  IdeaPanel  QuickCapture
+    studio/      StudioPage  IdeasTool  HooksTool  ScriptTool  RepurposeTool  GenerationStatus
+    library/     LibraryPage  LibraryItemPage  RepurposedEditor
+    calendar/    CalendarPage  WeekGrid  DayView  AgendaView  EntryPanel
+    tasks/       TasksPage  TaskGroup  TaskRow  TaskPanel
+    brand-brain/ BrandBrainPage  AttributeReview  AttributeForm
+    analytics/   AnalyticsPage  MetricChart  VideoTable  VideoPage  CoachReport
+    profile/     ProfilePage  ProfileForm
+    notifications/ NotificationsPage  NotificationRow
+    settings/    SettingsPage  ConnectionsSection
+  lib/           http.ts  apiError.ts  queryClient.ts  dates.ts  drafts.ts  cx.ts
+  types/         api.ts   (shared: PagedResponse, ApiError)
+  styles/        tokens.css  typography.css  global.css</code></pre>
+<ul>
+<li><strong>Each feature owns</strong> <code>api.ts</code> (typed calls), <code>queries.ts</code> (React Query hooks) and <code>types.ts</code> (matching the Java records). Features may import the shared kit, not each other's internals.</li>
+<li><strong>State:</strong> server data lives in React Query. Filters, the visible week and the open panel live in the URL. Everything else is local component state. No global store.</li>
+<li><strong>Styling:</strong> Tailwind utilities reading the tokens, inside shared components. Pages arrange components and do not invent colours or sizes.</li>
+<li><strong>Loading:</strong> each page is a lazy route, so the landing animation code never reaches the workspace.</li>
+</ul></div></section>
+
+<section class="band" id="tokens"><div class="in"><h2>3. Colour and type tokens</h2>
+<div class="sw">
+<div style="background:#F1EFE5;border:1px solid var(--line)"><b>Paper</b>#F1EFE5</div><div style="background:#FBFAF5"><b>Surface</b>#FBFAF5</div><div style="background:#E8E5D8"><b>Sunk</b>#E8E5D8</div><div style="background:#292A24;color:#F1EFE5"><b>Ink</b>#292A24</div><div style="background:#E65C38;color:#292A24"><b>Terracotta</b>#E65C38</div><div style="background:#CB4720;color:#fff"><b>Terracotta action</b>#CB4720</div><div style="background:#E8BD4B"><b>Mustard</b>#E8BD4B</div><div style="background:#89977C"><b>Sage</b>#89977C</div>
+</div>
+<p><strong>Your terracotta needs two darker partners.</strong> White text on #E65C38 has a contrast of 3.5:1, below the 4.5:1 accessibility minimum for normal text. The brand colour stays for illustration, markers, the thread and large shapes. Buttons use #CB4720 (4.7:1 with white) and links use #A93A1B (5.5:1 on paper).</p>
+<pre><code>/* styles/tokens.css */
+@theme {
+  --color-paper: #F1EFE5;        --color-surface: #FBFAF5;     --color-sunk: #E8E5D8;
+  --color-ink: #292A24;          --color-ink-muted: #5C5B50;
+  --color-line: #D8D4C3;         --color-line-strong: #8C897A; /* input borders, 3:1 */
+  --color-terracotta: #E65C38;   --color-action: #CB4720;      --color-link: #A93A1B;
+  --color-mustard: #E8BD4B;      --color-mustard-soft: #F8EBC4;  --color-mustard-ink: #7A5706;
+  --color-sage: #89977C;         --color-sage-soft: #E3E8DB;     --color-sage-ink: #4F5D43;
+  --color-danger: #A3262A;       --color-danger-soft: #F7DDDA;
+
+  --font-display: "Space Grotesk Variable", system-ui, sans-serif;
+  --font-body: "DM Sans Variable", system-ui, sans-serif;
+  --font-hand: "Gochi Hand", cursive;
+
+  --spacing: 4px;                /* use 1 2 3 4 6 8 12 16 24 */
+  --radius-sm: 6px;  --radius-md: 8px;  --radius-lg: 12px;
+  --shadow-float: 0 1px 0 #D8D4C3, 0 12px 28px -12px rgb(41 42 36 / .35);
+  --ease-settle: cubic-bezier(.2, .8, .2, 1);
+}</code></pre>
+<div class="scroll"><table class="stack"><thead><tr><th>Style</th><th>Size / line</th><th>Used for</th></tr></thead><tbody>
+<tr><td style="font:600 30px/1.1 var(--disp)">Story headline</td><td>44 to 88 / 1.0, Space Grotesk 600</td><td>Landing chapters only</td></tr>
+<tr><td style="font:600 24px/1.2 var(--disp)">Page title</td><td>24 / 30, Space Grotesk 600</td><td>One per workspace page</td></tr>
+<tr><td style="font:600 17px/1.4 var(--disp)">Section title</td><td>17 / 24, Space Grotesk 600</td><td>Groups within a page</td></tr>
+<tr><td>Body</td><td>16 / 26 reading, 15 / 22 interface, DM Sans 400</td><td>Scripts, lists, forms</td></tr>
+<tr><td style="font-size:13px">Small</td><td>13 / 18, DM Sans 400 or 500</td><td>Times, metadata. Nothing smaller</td></tr>
+<tr><td class="hand">a note in the margin</td><td>20 to 28, Gochi Hand</td><td>Landing notes and empty states. Never controls, data or errors</td></tr>
+</tbody></table></div>
+<p>Numbers in tables and times use tabular figures. The workspace is light only for this release.</p></div></section>
+
+<section class="band alt" id="components"><div class="in"><h2>4. Component rules</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Component</th><th>Rule</th></tr></thead><tbody>
+<tr><td><code>Button</code></td><td>Primary (action fill), secondary (border), quiet (text), danger. One primary per view. Heights 32, 40 and 48; touch targets at least 44 px. Shows a spinner and keeps its width while busy</td></tr>
+<tr><td><code>TextField</code>, <code>TextArea</code>, <code>Select</code></td><td>Label always visible above. Error below, linked for screen readers. A character count appears at 80% of the backend's limit</td></tr>
+<tr><td><code>DataList</code></td><td>The default for ideas, tasks and library items: ruled rows, whole row opens the item, secondary actions in a <code>Menu</code> that keyboard and touch can also reach</td></tr>
+<tr><td><code>Card</code></td><td>Only for objects that move or stand alone: an idea slip, a calendar entry, a generated result. Page sections are never boxed</td></tr>
+<tr><td><code>SidePanel</code></td><td>View and edit an item without losing the list. It has its own URL, and becomes a full page on phones</td></tr>
+<tr><td><code>Dialog</code></td><td>Short, blocking decisions only: confirm a delete, sign in again. Focus is trapped and returned</td></tr>
+<tr><td><code>Menu</code>, <code>Tabs</code>, <code>Tooltip</code></td><td>Radix behaviour with CrewMate styling, for dependable keyboard support</td></tr>
+<tr><td><code>StatusMark</code></td><td>Shape plus text, never colour alone. See the marks below</td></tr>
+<tr><td><code>EmptyState</code></td><td>One sentence, one action, one small doodle. For a filtered list, offers to clear the filter</td></tr>
+<tr><td><code>ErrorState</code></td><td>Says what failed and offers Retry, inside the affected section. The rest of the page stays usable</td></tr>
+<tr><td><code>Skeleton</code></td><td>Matches the final layout; appears after 200 ms so fast loads don't flash</td></tr>
+<tr><td><code>PendingFeature</code></td><td>The only way to show something the backend can't do yet: says it isn't available and has no working-looking controls</td></tr>
+</tbody></table></div>
+<h3>Status marks</h3>
+<div class="key"><span><span class="m pl"></span> Planned / To do / Idea</span><span><span class="m pr"></span> In progress</span><span><span class="m rd"></span> Ready</span><span><span class="m pb"></span> Published / Completed</span><span><span class="m od"></span> Overdue</span><span><span class="m ca"></span> Cancelled</span></div>
+<h3>Doodles</h3><p>Five drawings only: thread, arrow, circle, underline and slip. Each must point at, group or connect something. In the workspace they appear in empty states and nowhere else. All are hidden from screen readers.</p></div></section>
+
+<section class="band" id="storyboard"><div class="in"><h2>5. Landing storyboard: follow one idea all the way</h2>
+<p>The visitor follows a single mustard slip, “Why I stopped batch filming”. It is the same element from the first screen to the last, so the page reads as one journey rather than five sections.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Chapter</th><th>What moves</th><th>What the visitor learns</th><th>Handwritten note</th></tr></thead><tbody>
+<tr><td><strong>1. It starts with a thought.</strong></td><td>Six slips lie scattered. Notes are circled, then all six straighten and settle into the Idea Vault</td><td>Loose ideas have a home</td><td class="hand">don't lose this one</td></tr>
+<tr><td><strong>2. Turn that thought into something.</strong></td><td>The vault opens into AI Studio. The mustard slip docks as the source; three hooks write in, each with its angle; one gets circled</td><td>AI offers options, you choose</td><td class="hand">you'd actually say this</td></tr>
+<tr><td><strong>3. Make room for the making.</strong></td><td>The chosen hook becomes the first line of a script. Script sections fill in; the finished script branches into Short, Reel and LinkedIn drafts</td><td>One idea becomes several pieces</td><td class="hand">same story, new shape</td></tr>
+<tr><td><strong>4. Know what's next.</strong></td><td>Drafts drop onto days of a week. Tasks attach to Thursday; marks change from dotted to solid; “today” sweeps across</td><td>The plan shows the next step</td><td class="hand">just this today</td></tr>
+<tr><td><strong>5. Create. Learn. Get better.</strong></td><td>The published slip becomes a row in Analytics. The chart line is drawn by the thread itself. A coach suggestion turns into a new blank slip</td><td>Results feed the next idea</td><td class="hand">and round we go</td></tr>
+</tbody></table></div>
+<p>The last blank slip carries the closing call to action, <strong>“Start with one idea”</strong>, leading to sign-up. Interface scenes are built from the real workspace components with sample content, so the page can't promise a screen that doesn't exist. There are no made-up statistics, testimonials or publishing claims.</p></div></section>
+
+<section class="band alt" id="motion"><div class="in"><h2>6. Animation and scroll plan</h2>
+<div class="two"><div><h3>How the story scrolls</h3><ul>
+<li>A 600vh section holds one sticky, full-height <code>StoryStage</code>: about one screen of scrolling per chapter.</li>
+<li>Each chapter spends 70% of its scroll moving and 30% still, so there is time to read. The preview at the top uses this rule.</li>
+<li>Positions are data in <code>chapters.ts</code>. One Motion <code>useScroll</code> value drives everything; React does not re-render while scrolling.</li>
+<li>Native scrolling only: no scroll hijacking or snapping.</li>
+<li>Only <code>transform</code>, <code>opacity</code> and the thread's stroke animate. Parallax is limited to 24 px on two layers.</li></ul></div>
+<div><h3>Reduced motion and small screens</h3><ul>
+<li><code>StoryStatic</code> shows each chapter's finished scene in normal page flow. It serves reduced-motion visitors, phones, and short windows.</li>
+<li>Chapter text is real headings in reading order, outside the decorative stage. “Skip the story” is the first link.</li>
+<li>Numbered markers are links to the chapters and show the current one.</li>
+<li>Targets: 60 frames a second on a mid-range laptop, largest paint under 2.5 s, layout shift under 0.1.</li></ul></div></div>
+<h3>Workspace motion</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Moment</th><th>Behaviour</th><th>Time</th></tr></thead><tbody>
+<tr><td>Hover, press</td><td>Background change; 1 px press on buttons</td><td>120 ms</td></tr>
+<tr><td>Page change</td><td>Content fades in; the sidebar never moves</td><td>140 ms</td></tr>
+<tr><td>Side panel, dialog</td><td>Slide 16 px or scale from 98%, with fade</td><td>200 ms</td></tr>
+<tr><td>Complete a task</td><td>The dotted mark closes to solid and gets a tick; the row stays 4 s with Undo</td><td>240 ms</td></tr>
+<tr><td>Calendar week change</td><td>Grid slides 24 px in the direction of travel</td><td>200 ms</td></tr>
+<tr><td>AI generation</td><td>A dotted thread moves steadily, with elapsed seconds. No percentage: the API reports none</td><td>Until done</td></tr>
+</tbody></table></div><p>With reduced motion, movement is removed and short fades remain.</p></div></section>
+
+<section class="band" id="landing"><div class="in"><h2>7. Landing page layout</h2>
+<pre><code>┌──────────────────────────────────────────────────────────────┐
+│ CrewMate                                Sign in  [Get started]│  MarketingHeader
+├──────────────────────────────────────────────────────────────┤
+│ ①                          ┌──────────────────────────────┐  │
+│ It starts with             │                              │  │  StoryStage
+│ a thought.                 │   shared desk: slips and     │  │  sticky, 600vh
+│                            │   one product scene at a time│  │  copy 5/13, desk 8/13
+│ Short supporting line.     │                              │  │
+│                            └──────────────────────────────┘  │
+│ ①· · · ·②· · · · ③· · · · ④· · · · ⑤    Skip the story       │  chapter links
+├──────────────────────────────────────────────────────────────┤
+│ Start with one idea.        [ Get started ]                  │  ClosingSection
+├──────────────────────────────────────────────────────────────┤
+│ What works today: plain list, including what CrewMate        │  HonestNotes
+│ doesn't do (it never posts for you)                          │
+├──────────────────────────────────────────────────────────────┤
+│ Footer                                                       │  MarketingFooter
+└──────────────────────────────────────────────────────────────┘</code></pre>
+<p>Copy and desk swap sides in chapters 3 and 5 so the composition doesn't repeat. The header keeps sign-up reachable for the whole scroll. Signed-in visitors see “Open workspace” instead.</p></div></section>
+
+<section class="band alt" id="workspace"><div class="in"><h2>8. Workspace navigation and layout</h2>
+<p>Ten destinations in four groups that follow the creator's work. The sidebar is 232 px, collapses to 56 px icons with tooltips, and remembers its state.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Group</th><th>Page</th><th>Route</th><th>Main layout</th></tr></thead><tbody>
+<tr><td></td><td>Overview</td><td><code>/app</code></td><td>Today first, week alongside</td></tr>
+<tr><td>Make</td><td>Idea Vault</td><td><code>/app/ideas/:id?</code></td><td>List with quick capture; side panel</td></tr>
+<tr><td></td><td>AI Studio</td><td><code>/app/studio/:tool</code></td><td>Input left, results right; tools are Ideas, Hooks, Script, Repurpose</td></tr>
+<tr><td></td><td>Content Library</td><td><code>/app/library/:id?</code></td><td>Filtered list, then a reading and editing page</td></tr>
+<tr><td>Plan</td><td>Calendar</td><td><code>/app/calendar?view=&amp;date=</code></td><td>Week or day grid; side panel</td></tr>
+<tr><td></td><td>Tasks</td><td><code>/app/tasks/:id?</code></td><td>List grouped by when it's due</td></tr>
+<tr><td>Learn</td><td>Analytics</td><td><code>/app/analytics</code>, <code>/videos/:videoId</code>, <code>/coach</code></td><td>One chart with a metric switch, then a video table</td></tr>
+<tr><td></td><td>Brand Brain</td><td><code>/app/brand-brain</code></td><td>Review queue, then accepted traits by type</td></tr>
+<tr><td>You</td><td>Creator Profile</td><td><code>/app/profile</code></td><td>One-column form</td></tr>
+<tr><td></td><td>Settings</td><td><code>/app/settings</code></td><td>Connections, workspace preferences, sign out</td></tr>
+</tbody></table></div>
+<p>Page titles align to one left edge. Reading pages are up to 720 px wide, lists 960 px, calendar and analytics full width. A “Create” button in the sidebar offers New idea, New task and Schedule content.</p>
+<h3>For creators without a brand or a channel</h3><ul>
+<li>The profile is an invitation, never a gate. “Brand voice” is labelled “How you sound”.</li>
+<li>Brand Brain is introduced as “What CrewMate knows about your style” and works with traits added by hand.</li>
+<li>Analytics without an account explains what it needs; it never shows a sample chart as if it were theirs.</li></ul></div></section>
+
+<section class="band" id="dashboard"><div class="in"><h2>9. Dashboard: what do I do next?</h2>
+<div class="wf scroll" tabindex="0" role="group" aria-label="Dashboard wireframe"><div class="app">
+<div class="side"><b>CrewMate</b><p style="margin:14px 10px 6px"><span class="btn" style="padding:7px 13px;color:#fff">Create</span></p><span class="on">Overview</span><i>Make</i><span>Idea Vault</span><span>AI Studio</span><span>Content Library</span><i>Plan</i><span>Calendar</span><span>Tasks</span><i>Learn</i><span>Analytics</span><span>Brand Brain</span><i>You</i><span>Creator Profile</span><span>Settings</span></div>
+<div class="main"><div class="top"><div><h4>Good morning, Asha</h4><span style="color:var(--ink2)">Tuesday 22 December. Two tasks left today, one overdue.</span></div><span>Notifications (2)</span></div>
+<div class="cols"><div>
+<div class="lab">Needs attention</div>
+<div class="rw"><span class="m od"></span><span>Export thumbnail options<br><small>Task, due yesterday</small></span><small>Reschedule</small></div>
+<div class="rw"><span class="m rd"></span><span>Desk tour, but honest<br><small>Its Monday 18:00 slot has passed</small></span><small>Mark as published</small></div>
+<div class="lab">Today <small>Open day view</small></div>
+<div class="rw"><time>11:00</time><span class="m pl"></span><span>Record opening for “Batch filming”</span><small>Record, high</small></div>
+<div class="rw"><time>16:00</time><span class="m pr"></span><span>Write caption</span><small>Caption</small></div>
+<div class="rw"><time>18:30</time><span class="m rd"></span><span>Three tools I quit</span><small>Goes out, Instagram</small></div>
+<div class="lab">In production <small>Next 14 days</small></div>
+<div class="rw"><span class="m pl"></span><span>Why I stopped batch filming<br><small>Thursday 18:00, YouTube</small></span><small>3 open tasks</small></div>
+<div class="rw"><span class="m rd"></span><span>Film the failed takes<br><small>Saturday 10:00, Instagram</small></span><small>No open tasks</small></div>
+</div><div>
+<div class="lab">This week <small>5 entries: 2 planned, 3 ready</small></div>
+<div class="rw"><time>Mon 21</time><span>Desk tour, but honest</span><span class="m rd" style="flex:none"></span></div><div class="rw" style="background:#FBF1D6"><time>Tue 22</time><span>Three tools I quit</span><span class="m rd" style="flex:none"></span></div><div class="rw"><time>Thu 24</time><span>Why I stopped batch filming</span><span class="m pl" style="flex:none"></span></div><div class="rw"><time>Sat 26</time><span>Film the failed takes</span><span class="m rd" style="flex:none"></span></div><div class="rw"><time>Sun 27</time><span>Morning light test</span><span class="m pl" style="flex:none"></span></div>
+<div class="lab">Recent ideas <small>All ideas</small></div>
+<div class="rw"><span>Reply to that one comment</span><small>Today</small></div><div class="rw"><span>The edit nobody noticed</span><small>Yesterday</small></div>
+<div class="rw" style="border:0;color:var(--ink2)">Write down an idea…</div>
+</div></div></div></div></div>
+<p class="cap">Sample content. On narrow screens this wireframe scrolls sideways; the real page reflows.</p>
+<ul>
+<li><strong>Order is the priority:</strong> what's late, what's today, what's coming, what you thought of. “Needs attention” disappears when empty.</li>
+<li><strong>Today merges tasks and scheduled content</strong> into one time-ordered list, because that is how a day is lived.</li>
+<li><strong>No analytics on this page.</strong> The figures change slowly and don't decide the next action.</li>
+<li><strong>First visit:</strong> one prompt, “Write down your first idea”, with an optional link to the profile.</li></ul>
+<div class="scroll"><table class="stack"><thead><tr><th>Block</th><th>Real source</th></tr></thead><tbody>
+<tr><td>Greeting</td><td><code>GET /api/auth/me</code>; <code>GET /api/profiles/me</code>, where 404 means “no profile yet”</td></tr>
+<tr><td>Needs attention</td><td><code>GET /api/tasks/overdue</code>; <code>GET /api/calendar?to=now</code> for <code>PLANNED</code> and <code>READY</code></td></tr>
+<tr><td>Today</td><td><code>GET /api/tasks/upcoming</code> up to the end of the local day; <code>GET /api/calendar?from&amp;to</code></td></tr>
+<tr><td>This week, In production</td><td><code>GET /api/calendar?from&amp;to</code>; open tasks matched by <code>calendarEntryId</code></td></tr>
+<tr><td>Recent ideas</td><td><code>GET /api/ideas?size=5</code>, newest first</td></tr>
+<tr><td>Notifications</td><td><code>GET /api/notifications/unread</code> and <code>/unread/count</code>, checked every 60 s while the tab is visible</td></tr>
+</tbody></table></div></div></section>
+
+<section class="band alt" id="calendar"><div class="in"><h2>10. Calendar and tasks</h2>
+<div class="wf scroll" tabindex="0" role="group" aria-label="Calendar week wireframe"><div class="main" style="min-width:820px">
+<div class="top"><h4>21 to 27 December</h4><span>‹ &nbsp; Today &nbsp; › &nbsp;&nbsp; Day | <strong>Week</strong> &nbsp;&nbsp; <span class="btn">Schedule content</span></span></div>
+<div class="cal">
+<div class="h"></div><div class="h">Mon 21</div><div class="h td">Tue 22</div><div class="h">Wed 23</div><div class="h">Thu 24</div><div class="h">Fri 25</div><div class="h">Sat 26</div><div class="h">Sun 27</div>
+<div><u>Due</u></div><div><span class="m od"></span> Thumbnail</div><div class="td"><span class="m pl"></span> Record<br><span class="m pr"></span> Caption</div><div><span class="m pl"></span> Edit</div><div></div><div></div><div></div><div></div>
+<div><u>10:00</u></div><div></div><div class="td"></div><div></div><div></div><div></div><div><span class="ev rd">Failed takes<br>Ready</span></div><div></div>
+<div><u>18:00</u></div><div><span class="ev sl">Desk tour<br>Slot passed</span></div><div class="td"><span class="ev rd">Three tools<br>Ready</span></div><div></div><div><span class="ev pl">Batch filming<br>Planned</span></div><div></div><div></div><div><span class="ev pl">Morning light<br>Planned</span></div>
+</div></div></div>
+<div class="two"><div><h3>Calendar</h3><ul>
+<li>Week is the default on wide screens; day on tablets; a day-by-day agenda on phones. Both views work in the creator's own time zone.</li>
+<li>Tasks sit in a “Due” row above the hours. Scheduled content sits in the grid. The two never look alike.</li>
+<li>Click an empty slot to schedule. Drag to move, or use “Move to…” in the entry's menu from the keyboard. Both offer Undo.</li>
+<li>The entry panel links the idea, library item and its tasks, with one clear next step: “Mark as ready”, then “Mark as published”.</li>
+<li>CrewMate doesn't publish. The button always says <strong>Mark as published</strong>.</li></ul></div>
+<div><h3>Tasks</h3><ul>
+<li>Groups in order: Overdue, Today, This week, Later, No date. Completed is a separate tab.</li>
+<li>Each row shows its mark, title, type, due time and linked content. Priority appears only when high.</li>
+<li>Clicking the mark completes the task, with Undo. In progress is set from the menu.</li>
+<li>Quick add needs only a title; type starts as Other and priority as Medium, since the backend requires both.</li>
+<li>Reminders can't be later than the due time. The form prevents it before the server refuses it.</li></ul></div></div>
+<h3>How each question is answered</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>State</th><th>Rule</th><th>Appearance</th></tr></thead><tbody>
+<tr><td>Pending</td><td>Task <code>TODO</code> or <code>IN_PROGRESS</code>; entry <code>PLANNED</code></td><td>Dotted or half mark; dashed entry</td></tr>
+<tr><td>Overdue task</td><td>Past <code>dueAt</code> and not completed</td><td>Red diamond and the word “Overdue”</td></tr>
+<tr><td>Slot passed</td><td>Entry <code>PLANNED</code> or <code>READY</code> with <code>scheduledAt</code> in the past. Worked out in the browser; not a backend status</td><td>Mustard entry, asks “Published or moved?”</td></tr>
+<tr><td>Ready to publish</td><td>Entry <code>READY</code></td><td>Sage entry, solid mark</td></tr>
+<tr><td>Published</td><td>Entry <code>PUBLISHED</code></td><td>Ink entry, ticked mark</td></tr>
+<tr><td>Cancelled</td><td>Entry <code>CANCELLED</code></td><td>Hidden by default; struck through when shown</td></tr>
+</tbody></table></div></div></section>
+
+<section class="band" id="responsive"><div class="in"><h2>11. Responsive rules</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Width</th><th>Navigation</th><th>Workspace</th><th>Landing</th></tr></thead><tbody>
+<tr><td>Under 640</td><td>Bottom bar: Overview, Ideas, Studio, Calendar, More</td><td>One column; panels become pages; tables become rows</td><td>Static scenes in page flow, thread down the left edge</td></tr>
+<tr><td>640 to 1023</td><td>Icon sidebar, expands over content</td><td>One column; side panel overlays</td><td>Static scenes, two columns where they fit</td></tr>
+<tr><td>1024 to 1439</td><td>Full sidebar, can collapse</td><td>Two columns on Overview; panel overlays</td><td>Full sticky story if at least 640 high</td></tr>
+<tr><td>1440 and up</td><td>Full sidebar</td><td>Panel sits beside the list</td><td>Stage stops growing at 1320 wide</td></tr>
+</tbody></table></div>
+<div class="ph"><div class="phone"><div><span class="num">1</span><div class="big">It starts with a thought.</div><p style="margin-top:8px">Six loose ideas, one of them worth keeping.</p><div style="background:var(--sunk);border-radius:12px;padding:16px;display:grid;gap:9px"><div class="slip" style="position:static;width:78%;transform:rotate(-3deg)">Desk tour, but honest</div><div class="slip me" style="position:static;width:82%;margin-left:auto;transform:rotate(2deg)">Why I stopped batch filming</div><div class="slip" style="position:static;width:74%;transform:rotate(-1deg)">Morning light test</div></div><p class="hand" style="margin:12px 0 0">don't lose this one ↑</p></div></div>
+<div class="phone" style="display:flex;flex-direction:column"><div style="flex:1"><div class="big" style="font-size:21px">Good morning, Asha</div><p style="color:var(--ink2)">Two tasks left today</p><div class="lab">Needs attention</div><div class="rw"><span class="m od"></span><span>Export thumbnail options</span></div><div class="lab">Today</div><div class="rw"><time>11:00</time><span>Record opening</span></div><div class="rw"><time>16:00</time><span>Write caption</span></div><div class="rw"><time>18:30</time><span>Three tools I quit</span></div></div><footer><strong>Today</strong><span>Ideas</span><span>Studio</span><span>Plan</span><span>More</span></footer></div></div>
+<p>Inputs use 16 px text on phones to stop zooming. Everything works at 320 px and at 200% browser zoom. Bottom-bar labels may shorten as shown.</p></div></section>
+
+<section class="band alt" id="integration"><div class="in"><h2>12. Backend integration</h2>
+<p>The browser talks only to the gateway, through <code>VITE_API_BASE_URL</code> (default <code>http://localhost:8090</code>). It already allows requests from <code>http://localhost:5173</code>. I read every controller, request and response class; types will mirror them.</p>
+<h3>Request handling</h3><ul>
+<li><strong>One Axios client</strong> adds the bearer token and turns every failure into a typed <code>ApiError</code> from the shared shape (<code>timestamp, status, error, message, path</code>).</li>
+<li><strong>Session:</strong> the token is kept in <code>sessionStorage</code>, so a refresh survives but a closed tab doesn't. JavaScript can read it, so the app never renders raw HTML. A 401 opens <code>ReauthDialog</code>, except on login, where it means a wrong password. Signing in as someone else clears all cached data and drafts.</li>
+<li><strong>Validation:</strong> errors arrive as one sentence, not per field. Forms therefore repeat the backend's limits and show the server sentence at the top.</li>
+<li><strong>React Query:</strong> lists stay fresh for 30 s, analytics for 15 min to match the server cache. Reads retry once on network errors, 502, 503 and 504. Writes and AI requests never retry automatically.</li>
+<li><strong>Timeouts:</strong> 15 s normally, 30 s for analytics, 125 s for AI, just beyond the gateway's 120 s limit.</li>
+<li><strong>Edits:</strong> ideas, calendar entries and tasks are updated with <code>PUT</code>, which clears any omitted optional field except status. The client always sends the full item.</li></ul>
+<h3>Coverage by section</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Section</th><th>Status</th><th>Constraint to design around</th></tr></thead><tbody>
+<tr><td>Sign up, sign in</td><td>Available</td><td>Sign-up returns no token, so the client signs in next. No password reset, refresh or server sign-out</td></tr>
+<tr><td>Idea Vault</td><td>Available</td><td>Filter by status only. No search, sort or tags beyond one category</td></tr>
+<tr><td>AI Studio</td><td>Available</td><td>Results aren't saved. The client keeps them for the session until saved or discarded. Hooks and scripts need a niche: use the profile, or ask</td></tr>
+<tr><td>Content Library</td><td>Available</td><td>Holds hooks, scripts and repurposed drafts. A script is stored as plain text up to 10,000 characters, so its sections are flattened. Items don't record their source idea</td></tr>
+<tr><td>Calendar</td><td>Available</td><td>Platform is free text. Status is changed by hand</td></tr>
+<tr><td>Tasks</td><td>Available</td><td>Can't filter by calendar entry or date, and completion time isn't stored. Show open-task counts, not “4 of 6 done”</td></tr>
+<tr><td>Notifications</td><td>Available</td><td>No live push. Poll the unread count</td></tr>
+<tr><td>Brand Brain</td><td>Available</td><td>Accept, edit, reject and add by hand all work. Analysis needs a connected account. No delete; use Reject</td></tr>
+<tr><td>Analytics, Coach</td><td>Works once connected</td><td>YouTube only. Figures lag about two days, use Pacific time and cover at most 365 days. Coach reports aren't stored</td></tr>
+<tr><td>Connect YouTube</td><td><strong>Blocked</strong></td><td>See below</td></tr>
+<tr><td>Settings</td><td><strong>Mostly pending</strong></td><td>No endpoints to change name, email, password or notification choices, disconnect an account or delete a CrewMate account</td></tr>
+</tbody></table></div>
+<h3>Why YouTube can't be connected yet</h3>
+<p><code>GET /api/integrations/youtube/oauth/authorize</code> needs the sign-in token in a header and answers with a redirect to Google. A normal link can't send that header, and a scripted request isn't allowed to read where the redirect points. Afterwards, the callback shows raw JSON instead of returning to CrewMate.</p>
+<p>The smallest fix, both in <code>social-integration-service</code>:</p><ol>
+<li>Add an authenticated endpoint that returns <code>{ "authorizationUrl": "…" }</code> as JSON.</li>
+<li>Make the callback redirect to a configured frontend address with a success or failure result, and no tokens in the URL.</li></ol>
+<p>Until then the button is a <code>PendingFeature</code>. For development, an API client such as Bruno can call <code>authorize</code> with the token and redirects turned off; open the returned <code>Location</code> in a browser to finish connecting.</p></div></section>
+
+<section class="band" id="sequence"><div class="in"><h2>13. Implementation sequence</h2>
+<p>Each phase ends with type check, lint, tests, a build, a keyboard pass and screenshots at four widths, then your review.</p>
+<div class="phase"><b>1. Foundations</b><p>Tokens, fonts, shared components, motion utilities, doodles and a development-only <code>/dev/kit</code> page showing every component state. Removes the Vite demo.</p></div>
+<div class="phase"><b>2. Session and shell</b><p>API client, sign up, sign in, re-sign-in dialog, protected routes, sidebar and mobile navigation.</p></div>
+<div class="phase"><b>3. Ideas and Tasks</b><p>The two simplest complete features. They prove the list, panel, form, error and Undo patterns that later pages reuse.</p></div>
+<div class="phase"><b>4. Calendar, then Overview</b><p>Overview follows because it combines tasks, calendar, ideas and notifications.</p></div>
+<div class="phase"><b>5. Profile, AI Studio and Library</b><p>Ideas to hooks to script to repurposed drafts, with saving and scheduling at each step.</p></div>
+<div class="phase"><b>6. Landing story</b><p>Built after the workspace so its scenes use real components. Static version first, scrolling version second.</p></div>
+<div class="phase"><b>7. Brand Brain, Analytics and Coach</b><p>Last because full testing needs a connected channel.</p></div>
+<div class="phase"><b>8. Polish</b><p>Accessibility and performance audits, full journey tests against the running backend, README update.</p></div>
+<p style="margin-top:16px">If you need the landing page early for a demo, it can move to phase 3. The cost is reworking its product scenes once the real screens exist.</p></div></section>
+
+<section class="band alt" id="risks"><div class="in"><h2>14. Risks and dependencies</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Risk</th><th>Effect</th><th>Response</th></tr></thead><tbody>
+<tr><td>YouTube connection is blocked</td><td>New users can't reach anything chapter 5 promises</td><td>Decision 2. Until it's fixed, the landing page marks analytics as coming soon</td></tr>
+<tr><td>15-minute sessions</td><td>People are signed out while writing</td><td>Drafts are saved locally as they type, plus the sign-in dialog. The lifetime is a setting in auth-service, but Docker Compose doesn't currently pass it through</td></tr>
+<tr><td>The gateway isn't committed</td><td>The frontend depends on <code>api-gateway/</code>, <code>docker-compose.yml</code> and Brand Brain code that exist only as uncommitted files on this machine</td><td>Commit the backend before frontend work begins, so the two histories stay separate</td></tr>
+<tr><td>AI can take most of a minute and fails as a whole</td><td>Waiting feels broken; a failure returns nothing</td><td>Elapsed time, inputs preserved, manual Retry. Leaving the page doesn't lose a finished result</td></tr>
+<tr><td>Lists have no search</td><td>Large vaults become hard to use</td><td>Status and type filters now; no search box that covers only loaded items. Add backend search later</td></tr>
+<tr><td>Many tasks</td><td>The full task list starts with the oldest due dates, so finished work fills page one</td><td>Always request open tasks by status, never the unfiltered list</td></tr>
+<tr><td>Scroll story performance</td><td>Stutter on modest laptops</td><td>One stage, about 20 moving elements, tested with CPU slowdown. Falls back to the static version</td></tr>
+<tr><td>Reference video not seen</td><td>The motion style may differ from what you have in mind</td><td>Decision 4, before phase 6</td></tr>
+</tbody></table></div>
+<p><strong>Needed to run it:</strong> the Docker stack with its <code>.env</code> filled in, a Gemini key for AI features, and Google OAuth credentials for YouTube.</p></div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const C=[['It starts with a thought.','Ideas turn up in the wrong order, at the wrong time. Put them somewhere they can wait.'],['Turn that thought into something.','Ask for hooks and angles, then keep the one that sounds like you.'],['Make room for the making.','Write the script once. Reshape it for every place it belongs.'],['Know what\u2019s next.','See the week, today\u2019s tasks and what is ready to go out.'],['Create. Learn. Get better.','See what worked, then let it start the next idea.']];
+const T=['Why I stopped batch filming','Desk tour, but honest','Reply to that one comment','Three tools I quit','Morning light test','Film the failed takes'];
+/* one row per slip; states: loose, vault, studio, making, rhythm, growth. [x%, y%, rotation, opacity] */
+const K=[
+[[36,40,-4,1],[11,22,0,1],[11,22,0,1],[62,22,0,1],[22,58,0,1],[11,68,0,1]],
+[[5,8,-8,1],[54,22,0,1],[60,30,0,0],[64,30,0,0],[22,21,0,1],[22,30,0,0]],
+[[63,6,5,1],[11,44,0,1],[11,60,0,0],[11,60,0,0],[22,60,0,0],[22,60,0,0]],
+[[66,64,-3,1],[54,44,0,1],[60,60,0,0],[64,60,0,0],[22,39.5,0,1],[22,50,0,0]],
+[[8,68,6,1],[11,66,0,1],[11,80,0,0],[11,80,0,0],[22,76.5,0,1],[22,85,0,0]],
+[[34,82,3,1],[54,66,0,1],[60,80,0,0],[64,80,0,0],[22,80,0,0],[22,85,0,0]]];
+const desk=$('desk'),pans=[...desk.querySelectorAll('.pan')],slips=T.map((t,i)=>{const d=document.createElement('div');d.className='slip'+(i?'':' me');d.textContent=t;desk.append(d);return d});
+$('chs').innerHTML=C.map((c,i)=>`<button type="button" data-i="${i}">Chapter ${i+1}</button>`).join('');
+const btn=[...$('chs').children],scr=$('scr');let last=-1;
+const draw=()=>{const p=scr.value/100,c=Math.min(4,Math.floor(p)),f=Math.min(1,(p-c)/.7),e=f*f*(3-2*f),w=desk.clientWidth,h=desk.clientHeight;
+ slips.forEach((s,i)=>{const a=K[i][c],b=K[i][c+1],v=a.map((x,j)=>x+(b[j]-x)*e);s.style.transform=`translate(${v[0]*w/100}px,${v[1]*h/100}px) rotate(${v[2]}deg)`;s.style.opacity=v[3]});
+ pans.forEach((n,i)=>n.style.opacity=i===c?Math.max(0,e*2-1):i===c-1?Math.max(0,1-e*2):0);
+ $('thr').setAttribute('stroke-dasharray',p*20+' 100');scr.setAttribute('aria-valuetext','Chapter '+(c+1)+': '+C[c][0]);
+ if(c!==last){last=c;$('cn').textContent=c+1;$('ch').textContent=C[c][0];$('cp').textContent=C[c][1];btn.forEach((b,i)=>b.setAttribute('aria-pressed',i===c))}};
+let raf;const go=t=>{cancelAnimationFrame(raf);if(matchMedia('(prefers-reduced-motion:reduce)').matches){scr.value=t;return draw()}const s=+scr.value,t0=performance.now();const step=n=>{const k=Math.min(1,(n-t0)/900);scr.value=s+(t-s)*k;draw();if(k<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)};
+btn.forEach((b,i)=>b.onclick=()=>go(i?i*100+85:0));
+scr.oninput=()=>{cancelAnimationFrame(raf);draw()};
+const rz=new ResizeObserver(draw);rz.observe(desk);scr.value=0;draw();
+$('toc').innerHTML=[['decisions','Decisions'],['audit','Audit'],['architecture','Architecture'],['tokens','Tokens'],['components','Components'],['storyboard','Storyboard'],['motion','Motion'],['landing','Landing'],['workspace','Workspace'],['dashboard','Dashboard'],['calendar','Calendar and tasks'],['responsive','Responsive'],['integration','Backend'],['sequence','Sequence'],['risks','Risks']].map(x=>`<a href="#${x[0]}">${x[1]}</a>`).join('');
+}
+</script>
+</body></html>

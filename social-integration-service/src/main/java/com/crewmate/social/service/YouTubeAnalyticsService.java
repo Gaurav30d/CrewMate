@@ -53,17 +53,20 @@ public class YouTubeAnalyticsService {
     private final SocialAccountService socialAccountService;
     private final YouTubeAccessTokenResolver tokenResolver;
     private final YouTubeAnalyticsClient analyticsClient;
+    private final YouTubeAnalyticsCache analyticsCache;
     private final Clock clock;
 
     public YouTubeAnalyticsService(
             SocialAccountService socialAccountService,
             YouTubeAccessTokenResolver tokenResolver,
             YouTubeAnalyticsClient analyticsClient,
+            YouTubeAnalyticsCache analyticsCache,
             Clock clock
     ) {
         this.socialAccountService = socialAccountService;
         this.tokenResolver = tokenResolver;
         this.analyticsClient = analyticsClient;
+        this.analyticsCache = analyticsCache;
         this.clock = clock;
     }
 
@@ -92,6 +95,20 @@ public class YouTubeAnalyticsService {
                 List.of(REQUIRED_ANALYTICS_SCOPE)
         );
 
+        return analyticsCache.getOrLoad(
+                account,
+                "channel",
+                List.of(resolvedStartDate, resolvedEndDate),
+                ChannelAnalyticsResponse.class,
+                () -> fetchChannelAnalytics(account, resolvedStartDate, resolvedEndDate)
+        );
+    }
+
+    private ChannelAnalyticsResponse fetchChannelAnalytics(
+            SocialAccount account,
+            LocalDate resolvedStartDate,
+            LocalDate resolvedEndDate
+    ) {
         String channelId = account.getExternalAccountId();
         ChannelReports reports = tokenResolver.executeWithValidAccessToken(account, accessToken -> {
             AnalyticsReportTable aggregateReport = analyticsClient.queryChannelReport(
@@ -120,8 +137,8 @@ public class YouTubeAnalyticsService {
 
         log.info(
                 "Retrieved YouTube channel analytics accountId={} userId={} daysCount={}",
-                accountId,
-                userId,
+                account.getId(),
+                account.getUserId(),
                 dailyMetrics.size()
         );
 

@@ -29,6 +29,21 @@ public interface EmailDeliveryRepository extends JpaRepository<EmailDelivery, UU
 
     Optional<EmailDelivery> findByEventId(UUID eventId);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE EmailDelivery e
+            SET e.status = :expiredStatus,
+                e.lastError = :reason
+            WHERE e.status = :pendingStatus
+              AND e.createdAt < :createdBefore
+            """)
+    int expirePendingCreatedBefore(
+            @Param("pendingStatus") EmailDeliveryStatus pendingStatus,
+            @Param("createdBefore") Instant createdBefore,
+            @Param("expiredStatus") EmailDeliveryStatus expiredStatus,
+            @Param("reason") String reason
+    );
+
     @Query("""
             SELECT e.id FROM EmailDelivery e
             WHERE e.status = :status

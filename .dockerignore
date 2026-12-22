@@ -1,0 +1,10 @@
+.git
+.idea
+**/.idea
+**/target
+**/.DS_Store
+.env
+.env.*
+frontend
+bruno
+*.md

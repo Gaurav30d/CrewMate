@@ -64,7 +64,7 @@ class YouTubeAnalyticsServiceTest {
                 socialAccountService, tokenEncryptionService, googleTokenClient, fixedClock
         );
         analyticsService = new YouTubeAnalyticsService(
-                socialAccountService, tokenResolver, analyticsClient, fixedClock
+                socialAccountService, tokenResolver, analyticsClient, YouTubeAnalyticsCacheTest.disabledCache(), fixedClock
         );
     }
 
