@@ -16,6 +16,6 @@ describe('landing page with reduced motion', () => {
     )
     chapters.forEach(({ title }) => expect(screen.getByRole('heading', { name: title })).toBeTruthy())
     expect(screen.queryByRole('region', { name: 'How CrewMate works' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Write it down' }).getAttribute('href')).toBe('/register')
+    expect(screen.getAllByRole('link', { name: 'Get started' }).map((link) => link.getAttribute('href'))).toEqual(['/register', '/register'])
   })
 })

@@ -5,7 +5,8 @@
 export const MOVE = 0.7
 
 export const chapters = [
-  { title: 'It starts with a thought.', text: 'On the bus. In the shower. Halfway through something else. Ideas turn up whenever they like, so give them somewhere to wait.' },
+  // The word joiners (\u2060) stop "all-in-one" from breaking across lines at its hyphens.
+  { title: 'CrewMate, the all-\u2060in-\u2060one platform for creators.', text: 'Ideas, hooks, scripts, calendar, tasks and analytics in one place. It all starts with a thought, so give yours somewhere to wait.' },
   { title: 'Turn that thought into something.', text: 'AI Studio offers hooks and angles on your idea. You keep the one that sounds like you.' },
   { title: 'Make room for the making.', text: 'Draft the script, make it yours, then reshape it for each place it belongs.' },
   { title: 'Know what’s next.', text: 'See today’s tasks and the week’s content together. Dotted is still loose. Solid is settled.' },
